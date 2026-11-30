@@ -709,10 +709,10 @@ const STEP = {
     await wait(300);
   },
   // Shake harder and leak light through the tear line; the colour climbs step by step to the true tier.
-  async charge(tier, promo = PROMO[tier]) {
+  async charge(tier, promo = PROMO[tier], scale = 1) {
     const wrap = $('bag-wrap');
     let level = tier - promo;
-    const dur = CHARGE[tier];
+    const dur = CHARGE[tier] * scale;
     wrap.className = 'bag-wrap charging';
     wrap.style.setProperty('--ramp', dur * SPEED + 'ms');
     wrap.style.setProperty('--amp', '0.5px');
@@ -864,9 +864,9 @@ const STEP = {
   },
 };
 
-async function charge(tier, promo) {
+async function charge(tier, promo, scale) {
   await STEP.enter();
-  await STEP.charge(tier, promo);
+  await STEP.charge(tier, promo, scale);
   await STEP.tear();
 }
 
@@ -889,12 +889,14 @@ async function showSingle(c, { preview = false } = {}) {
   const anim = preview || FX === 0 || (FX === 1 && tier >= 2);
   if (!anim) S.st.skips++;
   if (tier === 6) { personalColor(idx); preconnectYT(); } // warm up now so the GOAT reveal never waits
-  if (anim) await charge(tier, PROMO[tier]);
+  // A duplicate SR..LR gets the short show (no colour climb, no letters): the full cinematic stays special for new cards.
+  const dup = anim && !isNew && tier >= 2 && tier < 6;
+  if (anim) await charge(tier, dup ? 0 : PROMO[tier], dup ? 0.35 : 1);
   const fc = await STEP.rise(idx, { isNew, fav, anim }), card = fc.querySelector('.card');
-  // No hit-stop pause: the flip starts right as the tier letters fade, so the reveal never stalls.
-  if (anim && tier === 6) await STEP.goat(fc, idx);
-  else if (anim && tier === 5) await STEP.legend(fc);
-  else if (anim && tier >= 2) await STEP.slam(tier, fc);
+  if (anim && !dup && tier === 6) await STEP.goat(fc, idx);
+  else if (anim && !dup && tier === 5) await STEP.legend(fc);
+  else if (anim && !dup && tier >= 2) await STEP.slam(tier, fc);
+  if (anim && !dup && tier >= 3) await wait(220); // a beat of silence makes the hit land harder
   await STEP.flip(fc, tier, anim);
   if (anim) STEP.impact(tier, card);
   if (tier === 6) setTimeout(() => tributeClip(idx), anim ? 900 : 0); // after the burst, so loading the player can't hitch it
@@ -930,6 +932,7 @@ function tributeClip(idx) {
 
 // ── 10-pull
 async function showTen(cards, { preview = false } = {}) {
+  cards = [...cards].sort((a, b) => a.tier - b.tier); // best card flips last
   if (FX !== 2) await charge(0, 0); else S.st.skips++;
   skip = false; flipAll = FX === 2;
   $('bag-wrap').className = 'bag-wrap gone';
@@ -1284,6 +1287,7 @@ function openCheat() {
   const ACTIONS = [
     ['Chuỗi đầy đủ', [
       ['▶ Rút 1 (bậc / GOAT đang chọn)', guard(async () => { stageUp(true); stageStart = performance.now(); const idx = pickIdx(); await showSingle({ idx, tier: TIER[idx], isNew: true, fav: false }, { preview: true }); })],
+      ['▶ Rút 1 bản trùng (bản ngắn)', guard(async () => { stageUp(true); stageStart = performance.now(); const idx = pickIdx(); await showSingle({ idx, tier: TIER[idx], isNew: false, fav: false }, { preview: true }); })],
       ['▶ Rút 10 (ngẫu nhiên)', guard(async () => {
         stageUp(true); stageStart = performance.now(); flipAll = false;
         const fx = FX; FX = 0;
