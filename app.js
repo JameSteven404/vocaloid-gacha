@@ -888,7 +888,8 @@ async function showSingle(c, { preview = false } = {}) {
   const { idx, tier, isNew, fav } = c;
   const anim = preview || FX === 0 || (FX === 1 && tier >= 2);
   if (!anim) S.st.skips++;
-  if (tier === 6) { personalColor(idx); preconnectYT(); } // warm up now so the GOAT reveal never waits
+  if (tier === 6) personalColor(idx);
+  if (tier >= 5) preconnectYT(); // warm up now so the GOAT reveal never waits
   // A duplicate SR..LR gets the short show (no colour climb, no letters): the full cinematic stays special for new cards.
   const dup = anim && !isNew && tier >= 2 && tier < 6;
   if (anim) await charge(tier, dup ? 0 : PROMO[tier], dup ? 0.35 : 1);
@@ -899,7 +900,7 @@ async function showSingle(c, { preview = false } = {}) {
   if (anim && !dup && tier >= 3) await wait(220); // a beat of silence makes the hit land harder
   await STEP.flip(fc, tier, anim);
   if (anim) STEP.impact(tier, card);
-  if (tier === 6) setTimeout(() => tributeClip(idx), anim ? 900 : 0); // after the burst, so loading the player can't hitch it
+  if (tier >= 5) setTimeout(() => { sayGreeting(idx); tributeClip(idx); }, anim ? 900 : 0); // LR/GOAT: their words + video, after the burst so the player can't hitch it
   $('reveal').querySelector('.songs')?.classList.add('in');
   await new Promise(r => setTimeout(r, anim ? 380 * SPEED : 60));
   if (isNew) { card.querySelector('.new')?.classList.add('pop'); Sound.play('newChime'); }
@@ -910,6 +911,24 @@ async function showSingle(c, { preview = false } = {}) {
 
 // GOAT tribute: play their most-viewed video (chosen by data) in YouTube's official embedded player, in view and
 // unobstructed. youtube-nocookie.com avoids cookies until the viewer interacts. Removed when the stage closes.
+// LR/GOAT "voice line": the first sentence of their own channel description, typed out in a speech bubble.
+function greeting(idx) {
+  const s = (ROWS[idx][5] || '').replace(/https?:\/\/\S+/g, '').replace(/[▼▲※]/g, '').trim().split(/(?<=[.!?。！？])\s+|(?<=[。！？])|\n/)[0].trim();
+  return s.length > 90 ? s.slice(0, 88).trimEnd() + '…' : s;
+}
+function sayGreeting(idx) {
+  const txt = greeting(idx), fc = $('reveal').querySelector('.flipcard');
+  if (!txt || !fc) return;
+  fc.insertAdjacentHTML('afterend', '<p class="greet" role="status"><span></span></p>');
+  const el = fc.nextElementSibling.firstElementChild, ch = [...txt];
+  let k = 0;
+  const iv = setInterval(() => {
+    if (!el.isConnected) return clearInterval(iv);
+    el.textContent += ch[k];
+    if (k % 3 === 0) Sound.play('count', 0.8);
+    if (++k >= ch.length) clearInterval(iv);
+  }, 35);
+}
 function preconnectYT() {
   if (document.querySelector('link[data-yt]')) return;
   for (const h of ['https://www.youtube-nocookie.com', 'https://i.ytimg.com', 'https://www.google.com']) {
@@ -920,9 +939,9 @@ function ytId(url) { return (url || '').match(/(?:youtu\.be\/|[?&]v=|\/embed\/)(
 function tributeClip(idx) {
   const f = (ROWS[idx][9] || [])[0], id = f && ytId(f[2]);
   if (!id) return;
-  const g = tribute(idx);
+  const head = TIER[idx] === 6 ? t(tribute(idx).memoriam ? 'clipMemoriam' : 'clipLegend') : '✦ ' + t('topVideo');
   const html = `<section class="goat-clip songs in" aria-label="${esc(t('tributeClip'))}">
-    <h4>${esc(t(g.memoriam ? 'clipMemoriam' : 'clipLegend'))}</h4>
+    <h4>${esc(head)}</h4>
     <div class="clip-frame"><iframe src="https://www.youtube-nocookie.com/embed/${id}?autoplay=1&rel=0&playsinline=1" title="${esc(f[0])}"
       allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe></div>
     <small>▶ ${esc(f[0])}</small></section>`;
@@ -1302,7 +1321,7 @@ function openCheat() {
       ['4. Thẻ trồi ra', guard(async () => { stageUp(); dIdx = pickIdx(); dFc = await STEP.rise(dIdx, { isNew: true }); })],
       ['5. Màn GOAT / chữ bậc', guard(async () => { if (!dFc) return; if (TIER[dIdx] === 6) await STEP.goat(dFc, dIdx); else await STEP.slam(TIER[dIdx], dFc); })],
       ['6. Lật thẻ', guard(async () => { if (!dFc) return; await STEP.flip(dFc, TIER[dIdx]); $('reveal').querySelector('.songs')?.classList.add('in'); })],
-      ['7. Va chạm', () => { stageUp(); STEP.impact(TIER[dIdx] ?? dTier, dFc?.querySelector('.card')); if (TIER[dIdx] === 6) tributeClip(dIdx); }],
+      ['7. Va chạm', () => { stageUp(); STEP.impact(TIER[dIdx] ?? dTier, dFc?.querySelector('.card')); if (TIER[dIdx] >= 5) { sayGreeting(dIdx); tributeClip(dIdx); } }],
     ]],
     ['Hiệu ứng lẻ', [
       ['Rung thẻ hiếm (bật/tắt)', () => dFc?.classList.toggle('charged')],
