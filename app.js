@@ -259,7 +259,8 @@ function renderHeader() {
 function renderRates() {
   const r = rates();
   $('rates').textContent = `${t('rates')} ` + TIERS.map((x, i) => `${x} ${fmtRate(r[i])}`).reverse().join(' / ');
-  $('pity').textContent = t('pityLine', { n: SSR_PITY - (S.st.dry || 0) % SSR_PITY, lr: fmtRate(r[5]), k: (S.st.sinceLR || 0).toLocaleString(LANG) });
+  const left = SSR_PITY - (S.st.dry || 0) % SSR_PITY;
+  $('pity').innerHTML = `<span class="pbar${left <= 10 ? ' near' : ''}" role="progressbar" aria-valuemin="0" aria-valuemax="${SSR_PITY}" aria-valuenow="${SSR_PITY - left}"><i style="width:${(SSR_PITY - left) / SSR_PITY * 100}%"></i></span>${esc(t('pityLine', { n: left, lr: fmtRate(r[5]), k: (S.st.sinceLR || 0).toLocaleString(LANG) }))}`;
 }
 
 // ── Pack chips (gacha + collection). Locked packs cost points: first tap arms, a deliberate second tap buys.
@@ -1208,6 +1209,7 @@ $('sheet-close').onclick = closeSheet;
 $('sheet').addEventListener('click', e => { if (e.target === $('sheet')) closeSheet(); });
 $('again').onclick = () => { if (last) { Sound.play('tap'); run(last); } };
 $('close').onclick = () => { Sound.play('tap'); closeStage(); };
+$('skip-btn').onclick = () => { if (!busy) return; skip = true; flipAll = true; cur?.(); }; // skip the rest of this pull's show
 $('share').onclick = () => lastCards[0] && share(lastCards[0].idx);
 $('stage-inner').addEventListener('click', e => {
   // Cards in the 10-pull grid are buttons too, so check them before ignoring other buttons and links.
