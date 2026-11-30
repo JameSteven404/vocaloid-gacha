@@ -716,8 +716,3 @@ footer a { color: inherit; }
 .slam b.t6 { font-family: "Anton", Impact, sans-serif; font-weight: 400; letter-spacing: .04em; }
 .demo-btns button[aria-pressed=true] { background: #0f0f0f; color: #fff; border-color: #0f0f0f; }
 .demo-head small { font-weight: 500; opacity: .6; }
-/* LR/GOAT speech bubble */
-.greet { width: var(--cw); max-width: 100%; margin: 12px auto 0; position: relative; background: #fffdf6; color: #222; border-radius: 14px; padding: 10px 14px; font-size: 14px; line-height: 1.45; min-height: 2.9em; box-shadow: 0 6px 20px #0006; animation: greetIn .35s ease-out both; }
-.greet::before { content: ""; position: absolute; top: -8px; left: 50%; margin-left: -8px; border: 8px solid transparent; border-top: 0; border-bottom-color: #fffdf6; }
-.greet span::before { content: "“"; } .greet span::after { content: "”"; }
-@keyframes greetIn { from { opacity: 0; transform: translateY(8px) scale(.96); } }

@@ -900,7 +900,7 @@ async function showSingle(c, { preview = false } = {}) {
   if (anim && !dup && tier >= 3) await wait(220); // a beat of silence makes the hit land harder
   await STEP.flip(fc, tier, anim);
   if (anim) STEP.impact(tier, card);
-  if (tier >= 5) setTimeout(() => { sayGreeting(idx); tributeClip(idx); }, anim ? 900 : 0); // LR/GOAT: their words + video, after the burst so the player can't hitch it
+  if (tier >= 5) setTimeout(() => tributeClip(idx), anim ? 900 : 0); // LR/GOAT video, after the burst so loading the player can't hitch it
   $('reveal').querySelector('.songs')?.classList.add('in');
   await new Promise(r => setTimeout(r, anim ? 380 * SPEED : 60));
   if (isNew) { card.querySelector('.new')?.classList.add('pop'); Sound.play('newChime'); }
@@ -911,24 +911,6 @@ async function showSingle(c, { preview = false } = {}) {
 
 // GOAT tribute: play their most-viewed video (chosen by data) in YouTube's official embedded player, in view and
 // unobstructed. youtube-nocookie.com avoids cookies until the viewer interacts. Removed when the stage closes.
-// LR/GOAT "voice line": the first sentence of their own channel description, typed out in a speech bubble.
-function greeting(idx) {
-  const s = (ROWS[idx][5] || '').replace(/https?:\/\/\S+/g, '').replace(/[▼▲※]/g, '').trim().split(/(?<=[.!?。！？])\s+|(?<=[。！？])|\n/)[0].trim();
-  return s.length > 90 ? s.slice(0, 88).trimEnd() + '…' : s;
-}
-function sayGreeting(idx) {
-  const txt = greeting(idx), fc = $('reveal').querySelector('.flipcard');
-  if (!txt || !fc) return;
-  fc.insertAdjacentHTML('afterend', '<p class="greet" role="status"><span></span></p>');
-  const el = fc.nextElementSibling.firstElementChild, ch = [...txt];
-  let k = 0;
-  const iv = setInterval(() => {
-    if (!el.isConnected) return clearInterval(iv);
-    el.textContent += ch[k];
-    if (k % 3 === 0) Sound.play('count', 0.8);
-    if (++k >= ch.length) clearInterval(iv);
-  }, 35);
-}
 function preconnectYT() {
   if (document.querySelector('link[data-yt]')) return;
   for (const h of ['https://www.youtube-nocookie.com', 'https://i.ytimg.com', 'https://www.google.com']) {
@@ -1321,7 +1303,7 @@ function openCheat() {
       ['4. Thẻ trồi ra', guard(async () => { stageUp(); dIdx = pickIdx(); dFc = await STEP.rise(dIdx, { isNew: true }); })],
       ['5. Màn GOAT / chữ bậc', guard(async () => { if (!dFc) return; if (TIER[dIdx] === 6) await STEP.goat(dFc, dIdx); else await STEP.slam(TIER[dIdx], dFc); })],
       ['6. Lật thẻ', guard(async () => { if (!dFc) return; await STEP.flip(dFc, TIER[dIdx]); $('reveal').querySelector('.songs')?.classList.add('in'); })],
-      ['7. Va chạm', () => { stageUp(); STEP.impact(TIER[dIdx] ?? dTier, dFc?.querySelector('.card')); if (TIER[dIdx] >= 5) { sayGreeting(dIdx); tributeClip(dIdx); } }],
+      ['7. Va chạm', () => { stageUp(); STEP.impact(TIER[dIdx] ?? dTier, dFc?.querySelector('.card')); if (TIER[dIdx] >= 5) tributeClip(dIdx); }],
     ]],
     ['Hiệu ứng lẻ', [
       ['Rung thẻ hiếm (bật/tắt)', () => dFc?.classList.toggle('charged')],
