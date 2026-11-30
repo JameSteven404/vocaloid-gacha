@@ -595,3 +595,9 @@ body.noscroll .bg i, body.noscroll .mrow, body.noscroll .pack-btn, body.noscroll
 @keyframes nudge { 20%, 60% { transform: translateX(calc(-50% - 8px)); } 40%, 80% { transform: translateX(calc(-50% + 8px)); } }
 @media (max-width: 480px) { .consent { flex-direction: column; align-items: stretch; } }
 footer a { color: inherit; }
+
+/* YouTube attribution */
+.yt-credit { display: flex; align-items: center; justify-content: center; gap: 8px; margin: 0 0 10px; font-weight: 700; color: var(--text); font-size: 13px; }
+.yt-logo { flex-shrink: 0; }
+.view-ch .yt-logo { width: 22px; height: 16px; }
+.viewer .pill.main.view-ch { background: #fff; color: #0f0f0f; box-shadow: 0 6px 18px #0004; }

@@ -1014,7 +1014,7 @@ function openViewer(i) {
   const id = ID(i), fav = S.fav.includes(id);
   $('viewer').innerHTML = `<div class="viewer-in card-view">${cardHTML(i)}
     <div class="side">${songsHTML(i).replace('class="songs"', 'class="songs in"')}
-    <div class="row"><a class="pill main view-ch" href="${esc(ROWS[i][4])}" target="_blank" rel="noopener">▶ ${esc(t('view'))}</a>
+    <div class="row"><a class="pill main view-ch" href="${esc(ROWS[i][4])}" target="_blank" rel="noopener"><svg class="yt-logo" viewBox="0 0 28 20" width="28" height="20" aria-hidden="true"><rect width="28" height="20" rx="5" fill="#FF0000"/><path d="M11 5.5v9l8-4.5z" fill="#fff"/></svg> ${esc(t('view'))}</a>
     <button class="heart${fav ? ' on' : ''}" aria-pressed="${fav}" aria-label="${esc(t('fav'))}">♥</button>
     <button class="pill share-one">${esc(t('share'))}</button></div>
     <p class="muted">×${S.owned[id] || 0} · <button class="link-plain" data-close>${esc(t('close'))}</button></p></div></div>`;
