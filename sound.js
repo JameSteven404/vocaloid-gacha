@@ -133,6 +133,14 @@ const Sound = (() => {
       [0, 4, 7].forEach(n => [-12, 12].forEach(d => tone({ type: 'sawtooth', f: st(n), t: 0.46, dur: 2.2, vol: 0.018, attack: 0.5, lp: 1700, detune: d, wet: 1 })));
       shimmer(0.46, 2, 0.1); sparkle(18, 0.5, 1.6);
     },
+    // LR build-up: a long crescendo (noise swell + rising tone + shimmer) that cuts off into the explosion.
+    lrSwell: (secs = 1.3) => {
+      noise({ dur: secs, vol: 0.16, type: 'bandpass', f: 250, f2: 6000, q: 0.9, attack: secs * 0.95, wet: 0.6 });
+      tone({ f: 130, f2: 1046, dur: secs, vol: 0.06, attack: secs * 0.9, vib: 8, wet: 0.7 });
+      tone({ type: 'triangle', f: 65, f2: 98, dur: secs, vol: 0.12, attack: secs * 0.8, wet: 0.2 });
+      shimmer(secs * 0.4, secs * 0.6, 0.06);
+    },
+    crack: () => { bell(pn(18 + Math.floor(Math.random() * 6)), 0, 0.05, 0.25); noise({ dur: 0.015, vol: 0.05, f: 6000, wet: 0.2 }); },
     newChime: () => { bell(31, 0, 0.1, 0.5); bell(36, 0.08, 0.1, 0.7); },
     coin: () => { bell(35, 0, 0.08, 0.25); bell(40, 0.07, 0.08, 0.5); },
     count: (p = 0) => tone({ f: 1500 + 800 * p, dur: 0.025, vol: 0.025, wet: 0 }),

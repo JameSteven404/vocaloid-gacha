@@ -263,12 +263,25 @@ function songsHTML(i) {
       <span class="sinfo"><b>${esc(name)}</b><small>${esc([jp, year].filter(Boolean).join(' · '))}</small></span></a>`).join('')}</section>`;
 }
 
+// Pack art in the look of a vocal-synth editor: piano keys, a piano roll with note blocks and a playhead,
+// and a glowing waveform. No character art.
+const PACK_WAVE = (() => {
+  let d = 'M0 20';
+  for (let x = 2; x <= 160; x += 2) d += ` L${x} ${(20 + Math.sin(x * 0.19) * Math.sin(x * 0.043 + 0.6) * 15 + Math.sin(x * 0.85) * 1.6).toFixed(1)}`;
+  return d;
+})();
+const PACK_NOTES = [[4, 14, 18, 0], [24, 30, 12, 0], [38, 22, 22, 1], [62, 38, 10, 0], [74, 26, 20, 0], [8, 54, 26, 1], [36, 62, 14, 0], [52, 50, 24, 0], [78, 66, 16, 1], [18, 80, 20, 0], [44, 86, 12, 0], [60, 76, 26, 0]];
 function packHTML() {
-  return `<span class="pack-top"><small>✂ OPEN HERE</small></span>
-    <span class="pack-body"><span class="pk-stripes"></span>
-      <span class="pk-brand kind">${esc(THEME.short)}</span><span class="pk-logo">GACHA</span>
-      <span class="pk-eq" aria-hidden="true">${'<i></i>'.repeat(9)}</span>
-      <span class="pk-foot">1 CARD · 6 RARITIES</span></span>
+  return `<span class="pack-top"><small>OPEN HERE ✂</small></span>
+    <span class="pack-body">
+      <span class="pk-roll" aria-hidden="true">${PACK_NOTES.map(([l, tp, w, m]) => `<i class="${m ? 'm' : ''}" style="left:${l}%;top:${tp}%;width:${w}%"></i>`).join('')}<b class="pk-head"></b></span>
+      <span class="pk-keys" aria-hidden="true"></span>
+      <span class="pk-tag">VOCAL SYNTH · CARD PACK</span>
+      <span class="pk-brand kind">${esc(THEME.short)}</span>
+      <span class="pk-logo">GACHA</span>
+      <svg class="pk-wave" viewBox="0 0 160 40" preserveAspectRatio="none" aria-hidden="true"><path d="${PACK_WAVE}" pathLength="100"/></svg>
+      <span class="pk-foot"><span>01</span><span>1 CARD · 6 RARITIES</span></span>
+      <span class="pk-corner"></span></span>
     <span class="pk-sheen"></span><span class="slit"></span><span class="beam"></span>`;
 }
 
@@ -329,19 +342,114 @@ function shake(tier, scale = 1) {
   });
   $('stage-inner').animate([...frames, { transform: 'none' }], { duration: ms * 1.3, easing: 'linear' });
 }
-function confetti(n, colors) {
-  if (!n) return;
-  const layer = $('fx-layer');
-  for (let k = 0; k < n; k++) {
-    const p = document.createElement('i');
-    p.style.background = colors[k % colors.length];
-    p.style.left = Math.random() * 100 + 'vw';
-    p.style.width = 6 + Math.random() * 6 + 'px';
-    layer.append(p);
-    const drift = (Math.random() - 0.5) * 200;
-    p.animate([{ transform: `translate(0,-10vh) rotate(0)` }, { transform: `translate(${drift}px,105vh) rotate(${720 * Math.random()}deg)` }],
-      { duration: 1100 + Math.random() * 800, easing: 'cubic-bezier(.2,.6,.4,1)', delay: Math.random() * 200 }).onfinish = () => p.remove();
+// ── Canvas particles: additive glowing dots, 4-point stars, and fluttering paper confetti.
+const RAINBOW = ['#ff8fbf', '#ffe27a', '#8ff0c2', '#8fc6ff', '#c9a2ff', '#ffffff'];
+const P = (() => {
+  let cv, ctx, parts = [], emitters = [], raf = 0, last = 0;
+  const sprites = {};
+  const rnd = (a, b) => a + Math.random() * (b - a);
+  const pick = a => a[Math.floor(Math.random() * a.length)];
+  function ensure() {
+    if (cv) return;
+    cv = document.createElement('canvas');
+    cv.className = 'fx-canvas';
+    $('stage').append(cv);
+    ctx = cv.getContext('2d');
+    resize(); addEventListener('resize', resize);
   }
+  function resize() {
+    if (!cv) return;
+    const d = Math.min(2, devicePixelRatio || 1);
+    cv.width = innerWidth * d; cv.height = innerHeight * d;
+    ctx.setTransform(d, 0, 0, d, 0, 0);
+  }
+  // Pre-rendered soft glow per colour (cheap to draw hundreds of).
+  function sprite(color) {
+    if (sprites[color]) return sprites[color];
+    const c = document.createElement('canvas'); c.width = c.height = 64;
+    const g = c.getContext('2d'), gr = g.createRadialGradient(32, 32, 0, 32, 32, 32);
+    gr.addColorStop(0, '#fff'); gr.addColorStop(0.18, color); gr.addColorStop(0.45, color + '55'); gr.addColorStop(1, color + '00');
+    g.fillStyle = gr; g.fillRect(0, 0, 64, 64);
+    return (sprites[color] = c);
+  }
+  function add(p) {
+    ensure();
+    parts.push(Object.assign({ age: 0, rot: 0, vr: 0, g: 0, drag: 0.96, flip: 0, vf: 0 }, p));
+    if (!raf) { last = 0; raf = requestAnimationFrame(loop); }
+  }
+  function star(x, y, r) {
+    ctx.beginPath();
+    for (let k = 0; k < 8; k++) { const a = k * Math.PI / 4, rr = k % 2 ? r * 0.28 : r; ctx.lineTo(x + Math.cos(a) * rr, y + Math.sin(a) * rr); }
+    ctx.closePath(); ctx.fill();
+  }
+  function loop(t) {
+    const dt = last ? Math.min(0.05, (t - last) / 1000) : 0.016; last = t;
+    ctx.clearRect(0, 0, innerWidth, innerHeight);
+    for (const e of emitters) { e.left -= dt; e.acc += dt * e.rate; while (e.acc >= 1) { e.acc--; e.spawn(); } }
+    emitters = emitters.filter(e => e.left > 0);
+    parts = parts.filter(p => (p.age += dt) < p.life);
+    for (const p of parts) {
+      const f = Math.pow(p.drag, dt * 60);
+      p.vx *= f; p.vy = p.vy * f + p.g * dt;
+      p.x += p.vx * dt; p.y += p.vy * dt; p.rot += p.vr * dt; p.flip += p.vf * dt;
+      const k = p.age / p.life, a = p.fadeIn && k < 0.15 ? k / 0.15 : Math.min(1, (1 - k) * 2.2);
+      ctx.globalAlpha = Math.max(0, a);
+      if (p.type === 'confetti') {
+        ctx.globalCompositeOperation = 'source-over';
+        ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(p.rot); ctx.scale(Math.cos(p.flip), 1);
+        ctx.fillStyle = p.color; ctx.fillRect(-p.w / 2, -p.h / 2, p.w, p.h);
+        ctx.fillStyle = '#ffffff40'; ctx.fillRect(-p.w / 2, -p.h / 2, p.w, p.h * 0.35);
+        ctx.restore();
+      } else {
+        ctx.globalCompositeOperation = 'lighter';
+        const s = p.size * (p.shrink ? 1 - k * 0.6 : 1);
+        ctx.drawImage(sprite(p.color), p.x - s * 2, p.y - s * 2, s * 4, s * 4);
+        if (p.type === 'star') { ctx.fillStyle = '#fff'; star(p.x, p.y, s * 1.6); }
+      }
+    }
+    ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
+    raf = parts.length || emitters.length ? requestAnimationFrame(loop) : 0;
+  }
+  return {
+    // Radial explosion from (x, y) that slows down: glowing dots, some stars.
+    burst(x, y, { n = 60, colors = RAINBOW, speed = [250, 900], size = [2, 6], life = [0.7, 1.6], stars = 0.15, g = 60 } = {}) {
+      for (let k = 0; k < n; k++) {
+        const a = Math.random() * Math.PI * 2, v = rnd(...speed);
+        add({ type: Math.random() < stars ? 'star' : 'glow', x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, g, drag: 0.9, size: rnd(...size), life: rnd(...life), color: pick(colors), shrink: true });
+      }
+    },
+    // Particles drawn in from a wide ring, all arriving at (x, y) after `dur` seconds.
+    converge(x, y, { n = 80, colors = RAINBOW, radius = 500, dur = 1.1 } = {}) {
+      for (let k = 0; k < n; k++) {
+        const a = Math.random() * Math.PI * 2, r = radius * rnd(0.6, 1.1), d = dur * rnd(0.7, 1);
+        add({ type: 'glow', x: x + Math.cos(a) * r, y: y + Math.sin(a) * r, vx: -Math.cos(a) * r / d, vy: -Math.sin(a) * r / d, drag: 1, size: rnd(1.5, 4), life: d, color: pick(colors), fadeIn: true });
+      }
+    },
+    // Paper confetti falling across the screen with a flutter.
+    confetti(n, colors) {
+      for (let k = 0; k < n; k++) {
+        add({ type: 'confetti', x: rnd(0, innerWidth), y: rnd(-innerHeight * 0.3, -10), vx: rnd(-70, 70), vy: rnd(60, 240), g: 260, drag: 0.985,
+          w: rnd(6, 11), h: rnd(9, 16), rot: rnd(0, 6.3), vr: rnd(-6, 6), vf: rnd(5, 12), life: rnd(2.4, 3.6), color: pick(colors) });
+      }
+    },
+    // Slow glowing motes rising around a rectangle for `dur` seconds (afterglow).
+    drift(rect, { rate = 18, dur = 4, colors = RAINBOW } = {}) {
+      emitters.push({ left: dur, acc: 0, rate, spawn: () => add({ type: Math.random() < 0.25 ? 'star' : 'glow', x: rnd(rect.left - 30, rect.right + 30), y: rnd(rect.top + rect.height * 0.4, rect.bottom + 20),
+        vx: rnd(-12, 12), vy: rnd(-70, -30), drag: 0.995, size: rnd(1.5, 3.5), life: rnd(1.4, 2.6), color: pick(colors), fadeIn: true }) });
+      if (!raf) { ensure(); last = 0; raf = requestAnimationFrame(loop); }
+    },
+    clear() { parts = []; emitters = []; if (ctx) ctx.clearRect(0, 0, innerWidth, innerHeight); },
+  };
+})();
+const centerOf = el => { const r = el.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2, r]; };
+
+function confetti(n, colors) { if (n) P.confetti(n, colors.length ? colors : RAINBOW); }
+
+// One soft full-screen white bloom (a single fade, not a strobe).
+function whiteout(peak = 0.92) {
+  const w = document.createElement('div');
+  w.className = 'whiteout'; $('stage').append(w);
+  w.animate([{ opacity: 0 }, { opacity: RM ? Math.min(peak, 0.5) : peak, offset: 0.12 }, { opacity: 0 }], { duration: 1000, easing: 'ease-out' }).onfinish = () => w.remove();
 }
 function flash() {
   if (RM) return;
@@ -361,8 +469,8 @@ function burst(tier, el) {
   const b = put(`burst${tier === 5 ? ' rainbow' : ''}`, GLOW[tier]);
   b.animate([{ transform: 'translate(-50%,-50%) scale(.15)', opacity: 1 }, { transform: 'translate(-50%,-50%) scale(1.7)', opacity: 0 }],
     { duration: 900, easing: 'cubic-bezier(.15,.7,.3,1)' }).onfinish = () => b.remove();
-  [0, 140].forEach(d => {
-    const s = put('shock', tier === 5 ? '#fff' : GLOW[tier]);
+  (tier === 5 ? [0, 130, 280] : [0, 140]).forEach(d => {
+    const s = put(`shock${tier === 5 ? ' rainbow' : ''}`, GLOW[tier]);
     s.animate([{ transform: 'translate(-50%,-50%) scale(.25)', opacity: 1 }, { transform: 'translate(-50%,-50%) scale(3.2)', opacity: 0 }],
       { duration: 800, delay: d, easing: 'cubic-bezier(.2,.7,.3,1)', fill: 'backwards' }).onfinish = () => s.remove();
   });
@@ -472,6 +580,23 @@ const STEP = {
     $('stage').classList.remove('focus');
     return fc;
   },
+  // LR only: the room goes dark and quiet, the card back cracks with rainbow light while light is pulled in
+  // from all around, then the letters slam. The explosion follows in impact().
+  async legend(fc) {
+    $('stage').classList.add('lr-dim');
+    $('rays').className = 'rays';
+    fc.classList.add('charged', 'cracking');
+    fc.querySelector('.cback').insertAdjacentHTML('beforeend', `<svg class="cracks" viewBox="0 0 100 140" preserveAspectRatio="none" aria-hidden="true">${
+      ['50,70 44,55 47,41 38,24 41,8 36,0', '50,70 58,58 55,44 66,30 63,14 70,0', '50,70 33,72 22,64 8,70 0,66', '50,70 67,75 80,68 92,74 100,70',
+        '50,70 44,86 48,100 39,118 42,140', '50,70 57,88 53,104 62,122 59,140', '50,70 36,58 24,46', '50,70 64,84 76,98']
+        .map((pts, i) => `<polyline points="${pts}" pathLength="100" style="--i:${i};stroke:${RAINBOW[i % 5]}"/>`).join('')}</svg>`);
+    const [x, y] = centerOf(fc);
+    P.converge(x, y, { n: 110, radius: Math.max(innerWidth, innerHeight) * 0.65, dur: 1.15 });
+    Sound.play('lrSwell', 1.3);
+    const ticks = setInterval(() => Sound.play('crack'), 140);
+    try { await wait(1300); } finally { clearInterval(ticks); }
+    await STEP.slam(5, fc);
+  },
   // SR+: the card back hums and glows while the tier letters slam in; the letters fade as the flip starts.
   async slam(tier, fc) {
     fc?.classList.add('charged');
@@ -484,7 +609,7 @@ const STEP = {
   },
   // Flip to the face; resolves when the face is showing.
   async flip(fc, tier, anim = true) {
-    fc.classList.remove('charged');
+    fc.classList.remove('charged', 'cracking');
     fc.classList.add('on');
     Sound.play('flip', 4);
     if (anim) await new Promise(r => setTimeout(r, 160 * SPEED)); // back squeezed shut: the face opens now
@@ -498,8 +623,16 @@ const STEP = {
       burst(tier, card);
       sparkles(tier, card, [0, 0, 6, 12, 16, 24][tier]);
       card?.classList.add('sweep');
+      if (card) {
+        const [x, y] = centerOf(card), cols = SPARK[tier];
+        P.burst(x, y, { n: [0, 0, 26, 50, 80, 170][tier], colors: cols, speed: tier === 5 ? [300, 1300] : [220, 800], size: tier === 5 ? [2, 7] : [1.5, 5], stars: tier >= 4 ? 0.25 : 0.12 });
+      }
     }
-    if (tier === 5) $('stage').classList.add('lr');
+    if (tier === 5) {
+      $('stage').classList.remove('lr-dim'); $('stage').classList.add('lr');
+      whiteout();
+      if (card) setTimeout(() => P.drift(card.getBoundingClientRect(), { dur: 5, rate: 16 }), 600); // afterglow
+    }
     shake(tier); vib([30, 60, 120, 200, 300, 400][tier]);
     if (tier >= 3) flash();
     confetti(CONFETTI[tier], CONF_COLORS[tier]);
@@ -518,6 +651,7 @@ function resetStage() {
   $('bag-wrap').style.removeProperty('--open');
   $('stage').className = 'stage';
   $('rays').className = 'rays';
+  P.clear();
   $('reveal').innerHTML = ''; $('ten-sum').innerHTML = ''; $('slam').innerHTML = '';
   $('stage-actions').hidden = true; $('hint').hidden = false;
   setGlow(0);
@@ -531,7 +665,8 @@ async function showSingle(c, { preview = false } = {}) {
   if (anim) await charge(tier, PROMO[tier]);
   const fc = await STEP.rise(idx, { isNew, fav, anim }), card = fc.querySelector('.card');
   // No hit-stop pause: the flip starts right as the tier letters fade, so the reveal never stalls.
-  if (anim && tier >= 2) await STEP.slam(tier, fc);
+  if (anim && tier === 5) await STEP.legend(fc);
+  else if (anim && tier >= 2) await STEP.slam(tier, fc);
   await STEP.flip(fc, tier, anim);
   if (anim) STEP.impact(tier, card);
   $('reveal').querySelector('.songs')?.classList.add('in');
@@ -562,7 +697,7 @@ async function showTen(cards, { preview = false } = {}) {
     Sound.play('flip', k);
     if (c.tier >= 2) {
       // Payoff lands when the face opens (half a flip later), with its own bloom and sparkles.
-      setTimeout(() => { Sound.play('hit', c.tier); shake(c.tier, 0.5); burst(c.tier, el); sparkles(c.tier, el, [0, 0, 4, 8, 10, 14][c.tier]); }, 150);
+      setTimeout(() => { Sound.play('hit', c.tier); shake(c.tier, 0.5); burst(c.tier, el); sparkles(c.tier, el, [0, 0, 4, 8, 10, 14][c.tier]); const [x, y] = centerOf(el); P.burst(x, y, { n: [0, 0, 12, 24, 36, 70][c.tier], colors: SPARK[c.tier], speed: [150, 520], size: [1.5, 4] }); }, 150);
     }
     if (c.tier >= 3) confetti(CONFETTI[c.tier] / 2, CONF_COLORS[c.tier]);
     if (c.isNew) setTimeout(() => Sound.play('newChime'), 260);
@@ -645,7 +780,7 @@ function hideOverlay(el, after) {
 function closeStage() {
   if (busy) return;
   document.body.classList.remove('noscroll');
-  hideOverlay($('stage'), () => { renderHeader(); renderMarquee(); });
+  hideOverlay($('stage'), () => { P.clear(); renderHeader(); renderMarquee(); });
 }
 
 function share(idx) {
