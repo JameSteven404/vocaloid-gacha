@@ -787,7 +787,7 @@ const STEP = {
   // GOAT: the room falls dark and silent, embers in the legend's own colour rise, and a title card introduces them
   // with their Wikipedia description and years (In memoriam if they have passed away). Then the letters slam.
   async goat(fc, idx) {
-    const g = tribute(idx), color = (await personalColor(idx)) || GLOW[6];
+    const g = tribute(idx), color = (await Promise.race([personalColor(idx), new Promise(r => setTimeout(() => r(null), 200))])) || GLOW[6];
     const st = $('stage');
     st.style.setProperty('--pc', color);
     fc.querySelector('.card')?.style.setProperty('--pc', color);
@@ -806,6 +806,7 @@ const STEP = {
     await wait(450);
     gt.className = 'goat-text';
     st.classList.remove('goat-dim');
+    burst(6, fc);
     await STEP.slam(6, fc);
   },
   // SR+: the card back hums and glows while the tier letters slam in; the letters fade as the flip starts.
@@ -883,6 +884,7 @@ async function showSingle(c, { preview = false } = {}) {
   const { idx, tier, isNew, fav } = c;
   const anim = preview || FX === 0 || (FX === 1 && tier >= 2);
   if (!anim) S.st.skips++;
+  if (tier === 6) { personalColor(idx); preconnectYT(); } // warm up now so the GOAT reveal never waits
   if (anim) await charge(tier, PROMO[tier]);
   const fc = await STEP.rise(idx, { isNew, fav, anim }), card = fc.querySelector('.card');
   // No hit-stop pause: the flip starts right as the tier letters fade, so the reveal never stalls.
@@ -891,12 +893,35 @@ async function showSingle(c, { preview = false } = {}) {
   else if (anim && tier >= 2) await STEP.slam(tier, fc);
   await STEP.flip(fc, tier, anim);
   if (anim) STEP.impact(tier, card);
+  if (tier === 6) setTimeout(() => tributeClip(idx), anim ? 900 : 0); // after the burst, so loading the player can't hitch it
   $('reveal').querySelector('.songs')?.classList.add('in');
   await new Promise(r => setTimeout(r, anim ? 380 * SPEED : 60));
   if (isNew) { card.querySelector('.new')?.classList.add('pop'); Sound.play('newChime'); }
   else if (fav) Sound.play('newChime');
   flyPt(PT[tier]);
   return LOCK[tier] + (isNew ? 400 : 0);
+}
+
+// GOAT tribute: play their most-viewed video (chosen by data) in YouTube's official embedded player, in view and
+// unobstructed. youtube-nocookie.com avoids cookies until the viewer interacts. Removed when the stage closes.
+function preconnectYT() {
+  if (document.querySelector('link[data-yt]')) return;
+  for (const h of ['https://www.youtube-nocookie.com', 'https://i.ytimg.com', 'https://www.google.com']) {
+    const l = document.createElement('link'); l.rel = 'preconnect'; l.href = h; l.dataset.yt = '1'; l.crossOrigin = ''; document.head.append(l);
+  }
+}
+function ytId(url) { return (url || '').match(/(?:youtu\.be\/|[?&]v=|\/embed\/)([\w-]{11})/)?.[1] || null; }
+function tributeClip(idx) {
+  const f = (ROWS[idx][9] || [])[0], id = f && ytId(f[2]);
+  if (!id) return;
+  const g = tribute(idx);
+  const html = `<section class="goat-clip songs in" aria-label="${esc(t('tributeClip'))}">
+    <h4>${esc(t(g.memoriam ? 'clipMemoriam' : 'clipLegend'))}</h4>
+    <div class="clip-frame"><iframe src="https://www.youtube-nocookie.com/embed/${id}?autoplay=1&rel=0&playsinline=1" title="${esc(f[0])}"
+      allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe></div>
+    <small>▶ ${esc(f[0])}</small></section>`;
+  const old = $('reveal').querySelector('.songs');
+  if (old) old.outerHTML = html; else $('reveal').insertAdjacentHTML('beforeend', html);
 }
 
 // ── 10-pull
@@ -1007,6 +1032,7 @@ function hideOverlay(el, after) {
 function closeStage() {
   if (busy) return;
   document.body.classList.remove('noscroll');
+  $('reveal').querySelectorAll('iframe').forEach(f => f.remove()); // stop any tribute video
   hideOverlay($('stage'), () => { P.clear(); renderHeader(); renderMarquee(); });
 }
 
