@@ -875,6 +875,7 @@ function resetStage() {
   $('bag-wrap').className = 'bag-wrap';
   $('bag-wrap').style.removeProperty('--open');
   $('stage').className = 'stage';
+  document.querySelectorAll('.whiteout').forEach(w => w.remove());
   $('rays').className = 'rays';
   $('goat-text').className = 'goat-text';
   $('stage').style.removeProperty('--pc');

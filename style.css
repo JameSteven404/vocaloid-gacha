@@ -168,12 +168,12 @@ main { max-width: 1100px; margin: 0 auto; padding: 16px; }
 .opt:disabled { opacity: .5; cursor: default; }
 
 /* ── stage */
-.stage { position: fixed; inset: 0; z-index: 30; background: radial-gradient(circle at 50% 42%, #1d2030, #07070b 70%); color: #fff; overflow: auto; transition: background .4s; }
+.stage { position: fixed; inset: 0; z-index: 30; background: radial-gradient(circle at 50% 42%, #1d2030, #07070b 70%); color: #fff; overflow: auto; background-color: #07070b; transition: background-color .4s; } /* solid base: the white page must never show through */
 .stage.tenbg { background: radial-gradient(circle at 50% 40%, color-mix(in srgb, var(--best) 32%, #101018), #07070b 75%); }
 .stage-inner { min-height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 28px 16px 40px; gap: 16px; position: relative; overflow: hidden; }
 .speed { position: absolute; inset: -20%; opacity: 0; pointer-events: none; transition: opacity .35s; background: repeating-conic-gradient(from 0deg at 50% 45%, #ffffff12 0 1.5deg, transparent 1.5deg 7deg); }
 .stage.focus .speed { opacity: 1; animation: speed .8s linear infinite; }
-.stage.focus { background: #000; }
+.stage.focus { background-image: none; background-color: #000; }
 @keyframes speed { to { transform: rotate(7deg); } }
 /* Light rays behind a rare card: soft blurred beams plus a central glow, so they read as light coming from
    the card. They flare at the flip, then settle to a gentle glow that turns very slowly. */
@@ -725,3 +725,4 @@ footer a { color: inherit; }
 .pbar i { display: block; height: 100%; border-radius: inherit; background: linear-gradient(90deg, #ffb347, #ff6fb5); transition: width .5s; }
 .pbar.near i { animation: pnear 1s ease-in-out infinite alternate; }
 @keyframes pnear { to { filter: brightness(1.4); box-shadow: 0 0 8px #ff6fb5; } }
+.stage:not(.focus) { background-color: #07070b !important; } /* the shorthand rules above reset it to transparent */
