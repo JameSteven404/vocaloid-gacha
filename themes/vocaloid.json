@@ -45,5 +45,10 @@
     }
   },
   "unlockCost": 0,
-  "featured": "songs"
+  "featured": "songs",
+  "community": {
+    "metric": "vocadb",
+    "boostTop": 50,
+    "goatMax": 3
+  }
 }

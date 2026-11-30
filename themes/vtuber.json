@@ -96,5 +96,10 @@
       "R": 100000,
       "N": 10000
     }
+  },
+  "community": {
+    "boostAt": 10,
+    "goatAt": 25,
+    "goatMax": 3
   }
 }

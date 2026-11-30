@@ -66,6 +66,90 @@ async function eachLimited(list, fn, label, limit = 5) {
   return out;
 }
 
+// ── Community recognition (Wikidata, free): how many Wikipedia/Wikimedia language editions cover a creator.
+// theme.community = { boostAt, goatAt, goatMax }: >= boostAt languages lifts a card one tier (up to LR);
+// the most recognised creators with >= goatAt languages (at most goatMax) become GOAT (tier 6). Fully data-driven.
+const TIERS_ALL = [...TIERS, 'GOAT'];
+async function sparql(q) {
+  for (let tries = 0; ; tries++) {
+    const r = await fetch('https://query.wikidata.org/sparql?query=' + encodeURIComponent(q), { headers: { Accept: 'application/sparql-results+json', 'User-Agent': 'gacha-builder/1.0' } });
+    if (r.ok) return (await r.json()).results.bindings;
+    if (tries >= 2) throw new Error('Wikidata ' + r.status);
+    await new Promise(res => setTimeout(res, 3000 * (tries + 1)));
+  }
+}
+const chOf = r => r[4]?.match(/channel\/(UC[\w-]{22})/)?.[1];
+// ch -> language count (number); details in sitelinks.info[ch] = { item, person } where person means a human,
+// a group of people, or a fictional/VTuber persona (not a company, server or brand), used for GOAT eligibility.
+async function sitelinks(ids) {
+  const out = {};
+  sitelinks.info ||= {};
+  ids = [...new Set(ids.filter(Boolean))];
+  for (let i = 0; i < ids.length; i += 150) {
+    const b = await sparql(`SELECT ?ch (SAMPLE(?i) AS ?item) (MAX(?n) AS ?m) (MAX(?p) AS ?person) WHERE { VALUES ?ch { ${ids.slice(i, i + 150).map(x => `"${x}"`).join(' ')} }
+      ?i wdt:P2397 ?ch ; wikibase:sitelinks ?n .
+      BIND(EXISTS { ?i wdt:P31 ?t . VALUES ?t { wd:Q5 wd:Q16334295 wd:Q215380 wd:Q15632617 wd:Q95074 wd:Q55155641 wd:Q4271324 wd:Q15773347 } } AS ?p) } GROUP BY ?ch`);
+    for (const x of b) { out[x.ch.value] = Number(x.m.value); sitelinks.info[x.ch.value] = { item: x.item.value, person: x.person?.value === 'true' }; }
+  }
+  return out;
+}
+// Row extras written here: r[10] = language count, r[11] = GOAT tribute { desc: {vi,en,ja}, born, died, label }.
+async function community(rows) {
+  const C = theme.community;
+  if (!C) return null;
+  let boosted = 0, goats;
+  for (const r of rows) r[11] = null; // re-runs must not keep an old GOAT tribute
+  const lift = (r, yes) => { const base = r[6] != null ? tierBySubs(r[6]) : Math.min(r[8], 5); r[8] = Math.min(5, base + (yes ? 1 : 0)); if (r[8] > base) boosted++; };
+  if (C.metric === 'vocadb') {
+    // Vocaloid fans' own measure: rank by VocaDB followers and by total song rating, averaged.
+    const rank = {};
+    for (const sort of ['FollowerCount', 'SongRating']) {
+      for (let start = 0; start < 300; start += 100) {
+        const { items } = await getJSON(`https://vocadb.net/api/artists?artistTypes=Producer&sort=${sort}&start=${start}&maxResults=100`);
+        items.forEach((a, k) => { (rank[a.id] ||= {})[sort] = start + k + 1; });
+      }
+    }
+    const score = r => { const x = rank[r[0]]; return x ? ((x.FollowerCount || 400) + (x.SongRating || 400)) / 2 : 9999; };
+    for (const r of rows) { r[10] = Math.round(score(r) * 10) / 10; lift(r, r[10] <= C.boostTop); }
+    goats = rows.filter(r => r[10] < 9999).sort((a, b) => a[10] - b[10]).slice(0, C.goatMax);
+  } else {
+    const sl = await sitelinks(rows.map(chOf));
+    for (const r of rows) { r[10] = sl[chOf(r)] || 0; lift(r, r[10] >= C.boostAt); }
+    // GOAT: people only (not servers/brands), one card per person (their biggest channel).
+    const seen = new Set();
+    goats = rows.filter(r => r[10] >= C.goatAt && sitelinks.info[chOf(r)]?.person)
+      .sort((a, b) => b[10] - a[10] || (b[6] || 0) - (a[6] || 0))
+      .filter(r => { const it = sitelinks.info[chOf(r)].item; if (seen.has(it)) return false; seen.add(it); return true; })
+      .slice(0, C.goatMax);
+  }
+  if (goats.length) {
+    const b = await sparql(`SELECT ?ch ?lab ?dvi ?den ?dja ?born ?died WHERE { VALUES ?ch { ${goats.map(r => `"${chOf(r)}"`).join(' ')} } ?i wdt:P2397 ?ch .
+      OPTIONAL { ?i rdfs:label ?lab FILTER(LANG(?lab) = "en") } OPTIONAL { ?i schema:description ?dvi FILTER(LANG(?dvi) = "vi") }
+      OPTIONAL { ?i schema:description ?den FILTER(LANG(?den) = "en") } OPTIONAL { ?i schema:description ?dja FILTER(LANG(?dja) = "ja") }
+      OPTIONAL { ?i wdt:P569 ?born } OPTIONAL { ?i wdt:P570 ?died } }`);
+    for (const r of goats) {
+      const x = b.find(y => y.ch.value === chOf(r)) || {};
+      r[8] = 6;
+      r[11] = { label: x.lab?.value || r[1], desc: { vi: x.dvi?.value || '', en: x.den?.value || '', ja: x.dja?.value || '' },
+        born: x.born?.value?.slice(0, 4) || null, died: x.died?.value?.slice(0, 4) || null };
+    }
+  }
+  rows.sort((a, b) => b[8] - a[8] || (b[6] || 0) - (a[6] || 0));
+  return { metric: C.metric || 'wikipedia', boostAt: C.boostAt, boostTop: C.boostTop, goatAt: C.goatAt, goatMax: C.goatMax, boosted, goats: goats.map(r => `${r[1]} (${r[10]})`) };
+}
+
+// --community: apply community recognition to the existing data file (no YouTube quota; used for packs
+// that are expensive to rebuild).
+if (process.argv.includes('--community')) {
+  const file = new URL(`data/${themeId}.json`, import.meta.url);
+  const data = JSON.parse(readFileSync(file));
+  data.meta.community = await community(data.rows);
+  data.meta.tierCounts = Object.fromEntries(TIERS_ALL.map((t, i) => [t, data.rows.filter(r => r[8] === i).length]));
+  writeFileSync(file, JSON.stringify(data));
+  console.log(JSON.stringify({ tierCounts: data.meta.tierCounts, community: data.meta.community }, null, 1));
+  process.exit(0);
+}
+
 // --songs: only refresh featured songs in the existing data file (VocaDB only, no YouTube key needed).
 if (process.argv.includes('--songs')) {
   const file = new URL(`data/${themeId}.json`, import.meta.url);
@@ -122,7 +206,7 @@ if (source.type === 'youtube') {
     let people = 0;
     for (const b of (await r.json()).results.bindings) {
       if (!/^UC[\w-]{22}$/.test(b.ch.value)) continue;
-      const persona = b.persona?.value === 'true';
+      const persona = b.persona?.value === 'true' || !!source.wikidataTrustOccupation; // e.g. "Minecraft YouTuber" is itself the topic
       if (!persona) people++;
       cands.set(b.ch.value, { wikidata: persona, label: b.label?.value || '' });
     }
@@ -252,6 +336,9 @@ if (source.type === 'youtube') {
     return (vr.items || []).map(x => ({ id: x.id, title: x.snippet.title, text: x.snippet.title + ' ' + (x.snippet.tags || []).join(' '),
       published: x.snippet.publishedAt, views: Number(x.statistics.viewCount || 0), thumb: (x.snippet.thumbnails?.medium || x.snippet.thumbnails?.default || {}).url || '' }));
   }
+  // Legends (widely recognised on Wikipedia) keep their place even when they no longer upload.
+  const preSl = theme.community ? await sitelinks(pre.map(c => c.id)) : {};
+  const isLegend = id => theme.community && (preSl[id] || 0) >= theme.community.goatAt;
   let rssUsed = 0;
   const checked = await eachLimited(pre, async c => {
     let v = source.uploadsVia === 'rss' ? await viaRss(c.id).catch(() => null) : null;
@@ -259,8 +346,8 @@ if (source.type === 'youtube') {
     if (v === 'pending') return { c, reason: 'pending' };
     v = v.sort((a, b) => new Date(b.published) - new Date(a.published));
     if (!v.length) return { c, reason: 'noUploads' };
-    if (E.activeWithinDays && Date.now() - new Date(v[0].published) > E.activeWithinDays * 864e5) return { c, reason: 'inactive' };
-    if (terms.length) {
+    if (E.activeWithinDays && !isLegend(c.id) && Date.now() - new Date(v[0].published) > E.activeWithinDays * 864e5) return { c, reason: 'inactive' };
+    if (terms.length && !(source.wikidataTrustOccupation && cands.get(c.id).wikidata)) {
       const sample = v.slice(0, E.contentShare.sample || 30);
       const hit = sample.filter(x => terms.some(k => x.text.toLowerCase().includes(k))).length;
       // Second path: the channel calls itself a Minecraft channel and still makes some (Shorts rarely say "Minecraft").
@@ -283,14 +370,16 @@ if (source.type === 'youtube') {
       desc.length > 110 ? desc.slice(0, 108) + '…' : desc, subs, (c.snippet.customUrl || '').replace(/^@/, '') || null, tierBySubs(subs), featured]);
   }
   rowsY.sort((a, b) => b[6] - a[6]);
-  const tierCounts = Object.fromEntries(TIERS.map((t, i) => [t, rowsY.filter(r => r[8] === i).length]));
   for (const r of rowsY) console.assert(r[6] >= E.minSubscribers && tierBySubs(r[6]) === r[8], 'subscriber rule broken', r[1]);
   if (rowsY.length < 50) throw new Error(`only ${rowsY.length} cards; rules too strict or sources broken`);
+  const comm = await community(rowsY);
+  const tierCounts = Object.fromEntries(TIERS_ALL.map((t, i) => [t, rowsY.filter(r => r[8] === i).length]));
   const meta = { theme: themeId, builtAt: new Date().toISOString(), mode: 'subscribers', source: 'youtube', candidates: cands.size,
-    total: rowsY.length, tierCounts, excluded, rules: { eligibility: E, tiers: tiers.subscribers } };
+    total: rowsY.length, tierCounts, excluded, community: comm, rules: { eligibility: E, tiers: tiers.subscribers } };
   mkdirSync(new URL('data/', import.meta.url), { recursive: true });
   writeFileSync(new URL(`data/${themeId}.json`, import.meta.url), JSON.stringify({ meta, rows: rowsY }));
   console.log(JSON.stringify({ total: rowsY.length, tierCounts, excluded, quotaUnitsUsed: units }, null, 1));
+  console.log('community:', JSON.stringify(comm));
   console.log('top 12:', rowsY.slice(0, 12).map(r => `${r[1]} ${(r[6] / 1e6).toFixed(2)}M`).join(' · '));
   process.exit(0);
 }
@@ -371,14 +460,15 @@ function tierBySubs(subs) {
   return 0;
 }
 
-// Self-check: every tier rule holds for the output.
-const tierCounts = Object.fromEntries(TIERS.map((t, i) => [t, pool.filter(r => r[8] === i).length]));
+// Self-check: every tier rule holds for the output (before the community step adjusts tiers).
 for (let k = 1; k < pool.length; k++) console.assert(pool[k][8] <= pool[k - 1][8], 'tiers must not increase down the ranking');
 if (mode === 'subscribers') for (const r of pool) console.assert(tierBySubs(r[6]) === r[8] && r[6] >= E.minSubscribers, 'subscriber rule broken', r[1]);
 if (pool.length < 100) throw new Error(`only ${pool.length} cards, rules too strict or source broken`);
+const comm = await community(pool);
+const tierCounts = Object.fromEntries(TIERS_ALL.map((t, i) => [t, pool.filter(r => r[8] === i).length]));
 
 const meta = { theme: themeId, builtAt: new Date().toISOString(), mode, scanned: source.scan, candidates: rows.length,
-  total: pool.length, tierCounts, excluded, rules: { eligibility: E, tiers: mode === 'subscribers' ? tiers.subscribers : tiers.rankShare } };
+  total: pool.length, tierCounts, excluded, community: comm, rules: { eligibility: E, tiers: mode === 'subscribers' ? tiers.subscribers : tiers.rankShare } };
 mkdirSync(new URL('data/', import.meta.url), { recursive: true });
 writeFileSync(new URL(`data/${themeId}.json`, import.meta.url), JSON.stringify({ meta, rows: pool }));
 console.log(JSON.stringify({ mode, total: pool.length, tierCounts, excluded }, null, 1));

@@ -81,7 +81,9 @@
       ]
     },
     "snowball": 2,
-    "uploadsVia": "rss"
+    "uploadsVia": "rss",
+    "wikidataClass": "Q120122399",
+    "wikidataTrustOccupation": true
   },
   "eligibility": {
     "onTopic": "At least 35% of the 15 latest uploads mention Minecraft, or the channel describes itself as Minecraft and at least 2 of the 15 latest uploads do",
@@ -118,5 +120,10 @@
       "R": 300000,
       "N": 50000
     }
+  },
+  "community": {
+    "boostAt": 10,
+    "goatAt": 25,
+    "goatMax": 3
   }
 }

@@ -120,7 +120,29 @@ const Sound = (() => {
     slam: () => { boom(0, 0.45); pad([0, 7, 12], 0, 0.5, 0.05); bell(12, 0, 0.2, 0.9); noise({ dur: 0.25, vol: 0.08, type: 'bandpass', f: 900, f2: 300 }); },
     flip: (i = 0) => { noise({ dur: 0.03, vol: 0.06, f: 3500, wet: 0.1 }); tone({ type: 'triangle', f: st(pn(i + 5)), dur: 0.22, vol: 0.07, wet: 0.5 }); },
     hold: () => tone({ f: 330, f2: 660, dur: 0.5, vol: 0.035, attack: 0.3, vib: 6, wet: 0.5 }),
-    hit: (tier = 0) => {
+    // GOAT intro: a deep bell, then a slow choir chord swelling (I -> vi -> IV -> V).
+    goatIntro: () => {
+      boom(0, 0.35); bell(0, 0, 0.22, 2.4); bell(12, 0.02, 0.12, 2.4);
+      [[0, 4, 7, 14], [-3, 4, 9, 12], [-7, 0, 5, 9], [-5, 2, 7, 11]].forEach((ch, k) => {
+        pad(ch, 0.6 + k * 0.75, 1.1, 0.05);
+        ch.forEach(n => [-10, 10].forEach(d => tone({ type: 'sawtooth', f: st(n), t: 0.6 + k * 0.75, dur: 1.1, vol: 0.012, attack: 0.4, lp: 1500, detune: d })));
+      });
+      shimmer(2.2, 1.6, 0.05); sparkle(10, 2.4, 1.2);
+    },
+    // In memoriam: a soft bell melody moving from minor to major over a quiet pad. No drums.
+    memoriam: () => {
+      pad([-3, 0, 4], 0, 2.2, 0.035); pad([0, 4, 7], 2.0, 2.6, 0.035);
+      [[9, 0], [7, 0.55], [4, 1.1], [7, 1.65], [12, 2.3], [11, 2.85], [12, 3.4]].forEach(([n, at]) => bell(n, at, 0.11, 1.8));
+      shimmer(2.6, 2, 0.03);
+    },
+    hit: (tier = 0, memoriam = false) => {
+      if (tier === 6) {
+        if (memoriam) { pad([0, 4, 7, 11, 14], 0, 3, 0.05); arp([12, 16, 19, 24], 0.05, 0.16, 0.12); shimmer(0.1, 2.5, 0.05); return sparkle(14, 0.4, 2); }
+        boom(0, 0.65); arp([0, 4, 7, 12, 16, 19, 24, 28], 0, 0.08, 0.17);
+        pad([0, 4, 7, 11, 14, 19], 0.1, 3, 0.07);
+        [0, 4, 7, 12].forEach(n => [-12, 12].forEach(d => tone({ type: 'sawtooth', f: st(n), t: 0.1, dur: 2.8, vol: 0.02, attack: 0.5, lp: 1800, detune: d })));
+        shimmer(0.1, 2.6, 0.1); return sparkle(22, 0.3, 2);
+      }
       if (tier === 0) return arp([12, 16], 0, 0.06, 0.12);
       if (tier === 1) return arp([12, 16, 19], 0, 0.055, 0.14);
       if (tier === 2) { boom(0, 0.25); pad([0, 4, 7], 0, 0.9); return arp([12, 16, 19, 24], 0, 0.06); }

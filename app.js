@@ -7,20 +7,22 @@ let THEME = { id: 'vocaloid', title: 'Gacha', short: '', kind: { en: 'channel' }
 const PACKS = {}; // id -> { theme, meta?, rows?, tier?, byTier?, missing? }
 const SAVE_KEY = 'gacha-vocaloid-v1'; // kept from the single-pack version so existing progress carries over
 
-// ── Tiers (index 0..5 = N..LR)
+// ── Tiers (index 0..5 = N..LR, odds in RATE). Index 6 = GOAT: the community's legends, chosen by data at build
+// time; when a pull lands on LR, it is a GOAT card GOAT_SHARE of the time (if the pack has one).
 const TIERS = ['N', 'R', 'SR', 'SSR', 'UR', 'LR'];
-// Rare tiers (R..UR) at half the original odds; LR 0.1%; N takes the rest.
+const TIER_NAMES = [...TIERS, 'GOAT'];
+const GOAT_SHARE = 0.05;
 // Base odds rise step by step from LR down; N takes the rest. Pity on top:
 // LR +LR_STEP per pull without LR (guaranteed at pull LR_HARD), SSR+ guaranteed on the SSR_PITY-th pull without one.
 const RATE = [75.24, 18, 5, 1.5, 0.25, 0.01];
 const LR_STEP = 0.00005, LR_HARD = 3000, SSR_PITY = 60;
-const PT = [2, 4, 10, 20, 50, 150];
-const CHARGE = [450, 600, 1000, 1600, 2400, 3200], PROMO = [0, 0, 1, 2, 3, 4], FREEZE = [0, 0, 0, 180, 260, 360];
-const SLAM = [0, 0, 260, 320, 380, 460], LOCK = [0, 0, 500, 800, 1200, 1600];
-const SHAKE = [[0, 2, 140], [0, 4, 180], [3, 6, 240], [7, 9, 320], [11, 13, 420], [16, 18, 520]];
-const WOBBLE = [0, 0, 240, 360, 520, 620], CONFETTI = [0, 0, 0, 60, 110, 160];
-const GLOW = ['#ffffff', '#4da3ff', '#b56bff', '#ffc531', '#ff2d4a', '#ff7ab8'];
-const CONF_COLORS = [[], [], [], ['#ffcf40', '#fff1b8', '#e0b23a'], ['#ff2d4a', '#ff8fa3', '#ffcf40'], ['#ff8fbf', '#ffe27a', '#8ff0c2', '#8fc6ff', '#c9a2ff']];
+const PT = [2, 4, 10, 20, 50, 150, 500];
+const CHARGE = [450, 600, 1000, 1600, 2400, 3200, 3600], PROMO = [0, 0, 1, 2, 3, 4, 5], FREEZE = [0, 0, 0, 180, 260, 360, 520];
+const SLAM = [0, 0, 260, 320, 380, 460, 600], LOCK = [0, 0, 500, 800, 1200, 1600, 2600];
+const SHAKE = [[0, 2, 140], [0, 4, 180], [3, 6, 240], [7, 9, 320], [11, 13, 420], [16, 18, 520], [10, 12, 700]];
+const WOBBLE = [0, 0, 240, 360, 520, 620, 900], CONFETTI = [0, 0, 0, 60, 110, 160, 140];
+const GLOW = ['#ffffff', '#4da3ff', '#b56bff', '#ffc531', '#ff2d4a', '#ff7ab8', '#ffd76a'];
+const CONF_COLORS = [[], [], [], ['#ffcf40', '#fff1b8', '#e0b23a'], ['#ff2d4a', '#ff8fa3', '#ffcf40'], ['#ff8fbf', '#ffe27a', '#8ff0c2', '#8fc6ff', '#c9a2ff'], ['#ffd76a', '#fff1c2', '#c99a2e', '#ffffff']];
 const REWARD = { S: 10, M: 30, L: 100, XL: 300, LEG: 1000 };
 console.assert(Math.abs(RATE.reduce((a, b) => a + b, 0) - 100) < 1e-9, 'rates must sum to 100');
 
@@ -37,12 +39,16 @@ const fmt = n => new Intl.NumberFormat(LANG, { notation: 'compact', maximumFract
 const dayStr = d => `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`;
 
 // ── Data
-let ROWS = [], TIER = [], BY_TIER = [[], [], [], [], [], []], INDEX = {};
+let ROWS = [], TIER = [], BY_TIER = [[], [], [], [], [], [], []], INDEX = {};
 const ID = i => ROWS[i][0];
 
 // Human-readable rule for a tier, from the build metadata (rank range or subscriber range).
 function tierRule(tier) {
   if (!META) return '';
+  if (tier === 6) {
+    const c = META.community || {};
+    return c.metric === 'vocadb' ? t('goatRuleVocadb', { n: c.goatMax }) : t('goatRuleWiki', { n: c.goatAt, max: c.goatMax });
+  }
   if (META.mode === 'subscribers') {
     const th = META.rules.tiers, lo = th[TIERS[tier]], hi = th[TIERS[tier + 1]];
     // Full numbers here: compact Vietnamese "10 N" (nghìn) reads like tier N.
@@ -79,8 +85,9 @@ function openRules() {
     <h2 id="rules-h">${esc(t('rules'))} · ${esc(THEME.short)}</h2>
     <h3>${esc(t('rulesIn'))}</h3><ul>${items}</ul>
     <h3>${esc(t('rulesTier'))}</h3><p class="muted">${esc(t(subsMode ? 'modeSubs' : 'modeRank'))}</p>
-    <table><tbody>${[5, 4, 3, 2, 1, 0].map(tier => `<tr class="t${tier}"><td><span class="mb">${TIERS[tier]}</span></td>
-      <td>${esc(tierRule(tier))}</td><td>${BY_TIER[tier].length.toLocaleString(LANG)} ${esc(t('unit'))}</td><td>${RATE[tier]}%</td><td>+${PT[tier]}pt</td></tr>`).join('')}</tbody></table>
+    <table><tbody>${[6, 5, 4, 3, 2, 1, 0].filter(tier => BY_TIER[tier].length).map(tier => `<tr class="t${tier}"><td><span class="mb">${TIER_NAMES[tier]}</span></td>
+      <td>${esc(tierRule(tier))}</td><td>${BY_TIER[tier].length.toLocaleString(LANG)} ${esc(t('unit'))}</td><td>${tier === 6 ? t('goatRate', { p: GOAT_SHARE * 100 }) : RATE[tier] + '%'}</td><td>+${PT[tier]}pt</td></tr>`).join('')}</tbody></table>
+    ${META.community ? `<p class="muted">${esc(t(META.community.metric === 'vocadb' ? 'boostVocadb' : 'boostWiki', { n: META.community.boostTop || META.community.boostAt }))}</p>` : ''}
     <p class="muted">${esc(t('rulesPick'))}</p>
     <h3>${esc(t('rulesPity'))}</h3><ul><li>${esc(t('pitySSR', { n: SSR_PITY }))}</li><li>${esc(t('pityLR', { base: fmtRate(RATE[5]), step: fmtRate(LR_STEP), k1000: fmtRate(RATE[5] + LR_STEP * 1000), hard: LR_HARD.toLocaleString(LANG) }))}</li><li>${esc(t('pityNow', { lr: fmtRate(rates()[5]), k: (S.st.sinceLR || 0).toLocaleString(LANG), n: SSR_PITY - (S.st.dry || 0) % SSR_PITY }))}</li></ul>
     <h3>${esc(t('rulesOut'))}</h3><ul>${ex}</ul>
@@ -120,6 +127,7 @@ const ACH = [
     [4, 'L', L3('Cú sốc đỏ', 'Crimson shock', '紅の衝撃')], [5, 'XL', L3('Gặp huyền thoại', 'Legend encounter', '伝説との遭遇')]].map(([tier, r, name]) => ({
     id: 'first' + TIERS[tier], r, name, desc: L3(`Lần đầu rút được ${TIERS[tier]}`, `Pull your first ${TIERS[tier]}`, `初めて ${TIERS[tier]} を引く`),
     test: c => (c.cards || []).some(x => x.tier === tier) })),
+  { id: 'firstGOAT', r: 'LEG', name: L3('Diện kiến huyền thoại', 'Meet a legend', '伝説に会う'), desc: L3('Rút được một thẻ GOAT', 'Pull a GOAT card', 'GOAT カードを引く'), test: c => (c.cards || []).some(x => x.tier === 6) },
   { id: 'allUR', r: 'XL', name: L3('Đủ bộ UR', 'All UR', 'UR コンプ'), desc: L3('Có đủ mọi thẻ UR', 'Own every UR', 'UR を全員集める'), test: () => ownsAll(4) },
   { id: 'allLR', r: 'XL', name: L3('Đủ bộ LR', 'All LR', 'LR コンプ'), desc: L3('Có đủ mọi thẻ LR', 'Own every LR', 'LR を全員集める'), test: () => ownsAll(5) },
   { id: 'nRun', r: 'M', name: L3('Radar xui xẻo', 'Bad luck radar', '物欲センサー'), desc: L3('Ra N 10 lần liên tiếp', '10 N cards in a row', 'N が 10 回連続'), test: () => S.st.nRun >= 10 },
@@ -205,6 +213,10 @@ function draw({ min = 0, onlyNew = false, exclude } = {}) {
   if (!pool.length) return null;
   let x = Math.random() * pool.reduce((a, p) => a + p.w, 0);
   const p = pool.find(p => (x -= p.w) < 0) || pool[pool.length - 1];
+  if (p.tier === 5 && BY_TIER[6].length && Math.random() < GOAT_SHARE) {
+    const g = BY_TIER[6].filter(i => !(onlyNew && S.owned[ID(i)]) && !exclude?.has(i));
+    if (g.length) return g[Math.floor(Math.random() * g.length)];
+  }
   return p.c[Math.floor(Math.random() * p.c.length)];
 }
 
@@ -215,7 +227,7 @@ function grant(idx) {
   S.pt += PT[tier];
   st.nRun = tier === 0 ? st.nRun + 1 : 0;
   st.dry = tier >= 3 ? 0 : st.dry + 1;
-  st.sinceLR = tier === 5 ? 0 : (st.sinceLR || 0) + 1;
+  st.sinceLR = tier >= 5 ? 0 : (st.sinceLR || 0) + 1;
   if (lastPity === 'ssr') st.pitySSR = (st.pitySSR || 0) + 1;
   if (lastPity === 'lr') st.pityLR = (st.pityLR || 0) + 1;
   st.hiRun = tier >= 3 ? st.hiRun + 1 : 0;
@@ -326,20 +338,32 @@ function picHTML(i, cls = '', px = 240) {
   return `<span class="pic ${cls}"><span class="initial">${esc([...name][0] || '?')}</span>${pic ? `<img src="${esc(sizedPic(pic, px))}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()">` : ''}</span>`;
 }
 
+// GOAT tribute text, all from data: Wikidata description and years, plus why the community data picked them.
+function tribute(i) {
+  const g = ROWS[i][11] || {}, c = META?.community || {};
+  const desc = g.desc?.[LANG] || g.desc?.en || g.desc?.ja || '';
+  const years = g.born ? (g.died ? `${g.born}–${g.died}` : t('since', { y: g.born })) : '';
+  const why = c.metric === 'vocadb' ? t('whyVocadb', { n: ROWS[i][10] }) : t('whyWiki', { n: ROWS[i][10] });
+  return { desc, years, why, memoriam: !!g.died, died: g.died, born: g.born };
+}
+
 function cardHTML(i, { isNew = false, fav = false } = {}) {
-  const [, name, alt, , , desc, subs, handle] = ROWS[i], tier = TIER[i], T = TIERS[tier];
+  const [, name, alt, , , desc, subs, handle] = ROWS[i], tier = TIER[i], T = TIER_NAMES[tier];
   const stat = subs != null ? [t('subs'), fmtSubs(subs)] : [t('rank'), '#' + (i + 1)];
   const size = name.length > 22 ? ' xl' : name.length > 14 ? ' long' : '';
-  return `<article class="card big t${tier}" data-i="${i}">
+  const g = tier === 6 ? tribute(i) : null;
+  return `<article class="card big t${tier}${g?.memoriam ? ' memoriam' : ''}" data-i="${i}">
     <div class="frame"><div class="face">
       <div class="art">${picHTML(i, '', 600)}<span class="shine"></span>
-        <div class="art-top"><span class="badge">${T}</span><span class="stars" aria-label="${T}">${'★'.repeat(tier + 1)}</span></div>
+        <div class="art-top"><span class="badge">${T}</span>${g ? '<span class="crown" aria-hidden="true">♛</span>' : `<span class="stars" aria-label="${T}">${'★'.repeat(tier + 1)}</span>`}</div>
+        ${g?.memoriam ? `<span class="ribbon">${esc(t('inMemoriam'))} · ${esc(g.born || '')}–${esc(g.died)}</span>` : ''}
         ${isNew ? '<span class="new">NEW</span>' : fav ? `<span class="favb">${esc(t('favBadge'))}</span>` : ''}
         <div class="art-name"><span class="nm${size}">${esc(name)}</span><small>${esc(handle ? '@' + handle : alt || t(THEME.kind))}</small></div>
       </div>
       <div class="info">
         <div class="stat"><small>${esc(stat[0])}</small><b>${esc(stat[1])}</b></div>
-        ${desc ? `<p class="desc">${esc(desc)}</p>` : ''}
+        ${g ? `<div class="tribute"><b>${esc(t('goatTitle'))}</b>${g.desc ? `<span>${esc(g.desc)}${g.years && !g.memoriam ? ` · ${esc(g.years)}` : ''}</span>` : ''}<em>${esc(g.why)}</em></div>`
+          : desc ? `<p class="desc">${esc(desc)}</p>` : ''}
         <div class="foot"><span>${esc(THEME.short)}</span><span>${T} · No.${String(i + 1).padStart(4, '0')}<i>/${ROWS.length}</i></span></div>
       </div>
     </div></div>
@@ -413,7 +437,7 @@ function miniHTML(i, { isNew = false, forceLock, plain = false } = {}) {
   const id = ID(i), have = S.owned[id] || 0, tier = TIER[i], locked = forceLock ?? !have;
   const tag = plain ? 'span' : 'button';
   return `<${tag} class="mini t${tier}${locked ? ' locked' : ''}" data-i="${i}" ${plain ? '' : `aria-label="${esc(locked ? '???' : ROWS[i][1])}"`}>
-    <span class="mart">${picHTML(i, 'micon')}<span class="mb">${TIERS[tier]}</span>
+    <span class="mart">${picHTML(i, 'micon')}<span class="mb">${TIER_NAMES[tier]}</span>
       ${isNew ? '<span class="mnew">NEW</span>' : ''}${!locked && have > 1 && !plain ? `<span class="mcount">×${have}</span>` : ''}
       ${S.fav.includes(id) && !locked && !plain ? '<span class="mfav">♥</span>' : ''}</span>
     <span class="mn">${locked ? '？？？' : esc(ROWS[i][1])}</span>
@@ -489,11 +513,14 @@ const P = (() => {
     ctx.setTransform(d, 0, 0, d, 0, 0);
   }
   // Pre-rendered soft glow per colour (cheap to draw hundreds of).
+  // Accepts #rrggbb or rgb(r, g, b) (a GOAT's avatar colour) and returns #rrggbb so alpha can be appended.
+  const toHex = c => { const m = c.match(/rgb\(\s*(\d+)\D+(\d+)\D+(\d+)/); return m ? '#' + m.slice(1, 4).map(v => (+v).toString(16).padStart(2, '0')).join('') : c.slice(0, 7); };
   function sprite(color) {
     if (sprites[color]) return sprites[color];
+    const hex = toHex(color);
     const c = document.createElement('canvas'); c.width = c.height = 64;
     const g = c.getContext('2d'), gr = g.createRadialGradient(32, 32, 0, 32, 32, 32);
-    gr.addColorStop(0, '#fff'); gr.addColorStop(0.18, color); gr.addColorStop(0.45, color + '55'); gr.addColorStop(1, color + '00');
+    gr.addColorStop(0, '#fff'); gr.addColorStop(0.18, hex); gr.addColorStop(0.45, hex + '55'); gr.addColorStop(1, hex + '00');
     g.fillStyle = gr; g.fillRect(0, 0, 64, 64);
     return (sprites[color] = c);
   }
@@ -594,17 +621,17 @@ function burst(tier, el) {
   const host = $('stage-inner'), h = host.getBoundingClientRect(), r = (el || $('reveal')).getBoundingClientRect();
   const x = r.left + r.width / 2 - h.left, y = r.top + r.height / 2 - h.top;
   const put = (cls, color) => { const n = document.createElement('span'); n.className = cls; n.style.left = x + 'px'; n.style.top = y + 'px'; if (color) n.style.setProperty('--g', color); host.append(n); return n; };
-  const b = put(`burst${tier === 5 ? ' rainbow' : ''}`, GLOW[tier]);
+  const b = put(`burst${tier === 5 ? ' rainbow' : ''}`, tier === 6 ? (getComputedStyle($('stage')).getPropertyValue('--pc').trim() || GLOW[6]) : GLOW[tier]);
   b.animate([{ transform: 'translate(-50%,-50%) scale(.15)', opacity: 1 }, { transform: 'translate(-50%,-50%) scale(1.7)', opacity: 0 }],
     { duration: 900, easing: 'cubic-bezier(.15,.7,.3,1)' }).onfinish = () => b.remove();
-  (tier === 5 ? [0, 130, 280] : [0, 140]).forEach(d => {
+  (tier >= 5 ? [0, 130, 280] : [0, 140]).forEach(d => {
     const s = put(`shock${tier === 5 ? ' rainbow' : ''}`, GLOW[tier]);
     s.animate([{ transform: 'translate(-50%,-50%) scale(.25)', opacity: 1 }, { transform: 'translate(-50%,-50%) scale(3.2)', opacity: 0 }],
       { duration: 800, delay: d, easing: 'cubic-bezier(.2,.7,.3,1)', fill: 'backwards' }).onfinish = () => s.remove();
   });
 }
 // ✦ sparkles popping around an element's edges.
-const SPARK = { 2: ['#e1d2ff', '#fff'], 3: ['#ffe08a', '#fff6d0', '#ffcf40'], 4: ['#ff8fa3', '#fff', '#ffcf40'], 5: ['#ff8fbf', '#ffe27a', '#8ff0c2', '#8fc6ff', '#c9a2ff'] };
+const SPARK = { 6: ['#ffd76a', '#fff1c2', '#ffffff'], 2: ['#e1d2ff', '#fff'], 3: ['#ffe08a', '#fff6d0', '#ffcf40'], 4: ['#ff8fa3', '#fff', '#ffcf40'], 5: ['#ff8fbf', '#ffe27a', '#8ff0c2', '#8fc6ff', '#c9a2ff'] };
 function sparkles(tier, el, n) {
   if (!SPARK[tier] || !el) return;
   const r = el.getBoundingClientRect();
@@ -621,6 +648,38 @@ function sparkles(tier, el, n) {
     s.animate([{ transform: 'translate(-50%,-50%) scale(0) rotate(-60deg)', opacity: 0 }, { transform: 'translate(-50%,-50%) scale(1.2) rotate(0)', opacity: 1, offset: 0.35 },
       { transform: 'translate(-50%,-50%) scale(0) rotate(60deg)', opacity: 0 }], { duration: 700 + Math.random() * 500, delay: k * 45 + Math.random() * 120, easing: 'ease-out', fill: 'backwards' }).onfinish = () => s.remove();
   }
+}
+
+// A GOAT's own colour: the dominant saturated colour of their avatar (falls back to gold if the image can't be read).
+const PC = {};
+function personalColor(i) {
+  if (i in PC) return Promise.resolve(PC[i]);
+  return new Promise(res => {
+    const url = ROWS[i][3];
+    const done = v => { if (!(i in PC)) PC[i] = v; res(PC[i]); };
+    if (!url) return done(null);
+    const img = new Image();
+    img.crossOrigin = 'anonymous'; img.referrerPolicy = 'no-referrer';
+    img.onload = () => {
+      try {
+        const c = document.createElement('canvas'); c.width = c.height = 24;
+        const g = c.getContext('2d'); g.drawImage(img, 0, 0, 24, 24);
+        const d = g.getImageData(0, 0, 24, 24).data;
+        let r = 0, gr = 0, b = 0, w = 0;
+        for (let k = 0; k < d.length; k += 4) {
+          const mx = Math.max(d[k], d[k + 1], d[k + 2]), mn = Math.min(d[k], d[k + 1], d[k + 2]);
+          const wt = (mx ? (mx - mn) / mx : 0) ** 2 * (mx / 255);
+          r += d[k] * wt; gr += d[k + 1] * wt; b += d[k + 2] * wt; w += wt;
+        }
+        if (w < 1) return done(null); // greyscale avatar: keep gold
+        const R = r / w, G = gr / w, B = b / w, f = Math.min(2.4, 235 / Math.max(R, G, B, 1));
+        done(`rgb(${Math.round(R * f)}, ${Math.round(G * f)}, ${Math.round(B * f)})`);
+      } catch { done(null); }
+    };
+    img.onerror = () => done(null);
+    setTimeout(() => done(null), 2500);
+    img.src = sizedPic(url, 96);
+  });
 }
 
 function flyPt(n) {
@@ -725,11 +784,35 @@ const STEP = {
     try { await wait(1300); } finally { clearInterval(ticks); }
     await STEP.slam(5, fc);
   },
+  // GOAT: the room falls dark and silent, embers in the legend's own colour rise, and a title card introduces them
+  // with their Wikipedia description and years (In memoriam if they have passed away). Then the letters slam.
+  async goat(fc, idx) {
+    const g = tribute(idx), color = (await personalColor(idx)) || GLOW[6];
+    const st = $('stage');
+    st.style.setProperty('--pc', color);
+    fc.querySelector('.card')?.style.setProperty('--pc', color);
+    st.classList.add('goat-dim');
+    if (g.memoriam) st.classList.add('memoriam');
+    $('rays').className = 'rays';
+    Sound.play('riserStop');
+    Sound.play(g.memoriam ? 'memoriam' : 'goatIntro');
+    fc.classList.add('charged', 'goatback');
+    P.drift({ left: 0, right: innerWidth, top: innerHeight * 0.55, bottom: innerHeight, height: innerHeight * 0.45 }, { dur: 7, rate: 20, colors: [color, '#ffd76a', '#fff1c2'] });
+    const gt = $('goat-text');
+    gt.innerHTML = `<small>${esc(t(g.memoriam ? 'inMemoriam' : 'legendArrives'))}</small><b>${esc(ROWS[idx][11]?.label || ROWS[idx][1])}</b>${g.desc ? `<span>${esc(g.desc)}</span>` : ''}${g.years ? `<em>${esc(g.years)}</em>` : ''}<i>${esc(g.why)}</i>`;
+    gt.className = 'goat-text show';
+    await wait(g.memoriam ? 4200 : 3400);
+    gt.className = 'goat-text out';
+    await wait(450);
+    gt.className = 'goat-text';
+    st.classList.remove('goat-dim');
+    await STEP.slam(6, fc);
+  },
   // SR+: the card back hums and glows while the tier letters slam in; the letters fade as the flip starts.
   async slam(tier, fc) {
     fc?.classList.add('charged');
     $('slam').classList.remove('out');
-    $('slam').innerHTML = `<b class="t${tier}">${TIERS[tier]}</b>`;
+    $('slam').innerHTML = `<b class="t${tier}">${TIER_NAMES[tier]}</b>`;
     Sound.play('slam'); vib(40);
     await wait(SLAM[tier] + 140);
     $('slam').classList.add('out');
@@ -737,12 +820,12 @@ const STEP = {
   },
   // Flip to the face; resolves when the face is showing.
   async flip(fc, tier, anim = true) {
-    fc.classList.remove('charged', 'cracking');
+    fc.classList.remove('charged', 'cracking', 'goatback');
     fc.classList.add('on');
     Sound.play('flip', 4);
     if (anim) await new Promise(r => setTimeout(r, 160 * SPEED)); // back squeezed shut: the face opens now
     tilt(fc.querySelector('.card'));
-    Sound.play('hit', tier);
+    Sound.play('hit', tier, !!fc.querySelector('.card.memoriam'));
   },
   // Impact: rays, screen shake, flash, confetti, aura.
   impact(tier, card) {
@@ -753,8 +836,16 @@ const STEP = {
       card?.classList.add('sweep');
       if (card) {
         const [x, y] = centerOf(card), cols = SPARK[tier];
-        P.burst(x, y, { n: [0, 0, 26, 50, 80, 170][tier], colors: cols, speed: tier === 5 ? [300, 1300] : [220, 800], size: tier === 5 ? [2, 7] : [1.5, 5], stars: tier >= 4 ? 0.25 : 0.12 });
+        P.burst(x, y, { n: [0, 0, 26, 50, 80, 170, 200][tier], colors: tier === 6 ? [...cols, getComputedStyle($('stage')).getPropertyValue('--pc').trim() || '#ffd76a'] : cols, speed: tier >= 5 ? [300, 1300] : [220, 800], size: tier >= 5 ? [2, 7] : [1.5, 5], stars: tier >= 4 ? 0.25 : 0.12 });
       }
+    }
+    if (tier === 6) {
+      const mem = $('stage').classList.contains('memoriam');
+      $('rays').className = 'rays on gold';
+      $('stage').classList.add('goat');
+      whiteout(mem ? 0.45 : 0.85);
+      if (card) setTimeout(() => P.drift(card.getBoundingClientRect(), { dur: mem ? 9 : 6, rate: mem ? 26 : 16, colors: ['#ffd76a', '#fff1c2', getComputedStyle($('stage')).getPropertyValue('--pc').trim() || '#ffd76a'] }), 500);
+      if (mem) { shake(0); card?.classList.add('aura'); return; } // a quiet tribute: no shake or confetti
     }
     if (tier === 5) {
       $('stage').classList.remove('lr-dim'); $('stage').classList.add('lr');
@@ -779,6 +870,8 @@ function resetStage() {
   $('bag-wrap').style.removeProperty('--open');
   $('stage').className = 'stage';
   $('rays').className = 'rays';
+  $('goat-text').className = 'goat-text';
+  $('stage').style.removeProperty('--pc');
   P.clear();
   $('reveal').innerHTML = ''; $('ten-sum').innerHTML = ''; $('slam').innerHTML = '';
   $('stage-actions').hidden = true; $('hint').hidden = false;
@@ -793,7 +886,8 @@ async function showSingle(c, { preview = false } = {}) {
   if (anim) await charge(tier, PROMO[tier]);
   const fc = await STEP.rise(idx, { isNew, fav, anim }), card = fc.querySelector('.card');
   // No hit-stop pause: the flip starts right as the tier letters fade, so the reveal never stalls.
-  if (anim && tier === 5) await STEP.legend(fc);
+  if (anim && tier === 6) await STEP.goat(fc, idx);
+  else if (anim && tier === 5) await STEP.legend(fc);
   else if (anim && tier >= 2) await STEP.slam(tier, fc);
   await STEP.flip(fc, tier, anim);
   if (anim) STEP.impact(tier, card);
@@ -917,7 +1011,7 @@ function closeStage() {
 }
 
 function share(idx) {
-  const text = t('shareText', { tier: TIERS[TIER[idx]], name: ROWS[idx][1], title: THEME.title });
+  const text = t('shareText', { tier: TIER_NAMES[TIER[idx]], name: ROWS[idx][1], title: THEME.title });
   const url = location.href.split('#')[0];
   S.st.shares++;
   checkAch();
@@ -975,7 +1069,8 @@ function renderDex() {
   $('dex-pct').textContent = (have / ROWS.length * 100).toFixed(1) + '%';
   const q = $('dex-q').value.trim().toLowerCase(), favOnly = $('dex-fav').checked, sort = $('dex-sort').value;
   let html = '';
-  for (let tier = 5; tier >= 0; tier--) {
+  for (let tier = 6; tier >= 0; tier--) {
+    if (!BY_TIER[tier].length) continue;
     const all = BY_TIER[tier], got = all.filter(i => S.owned[ID(i)]).length;
     let list = all.filter(i => {
       const owned = S.owned[ID(i)];
@@ -986,7 +1081,7 @@ function renderDex() {
     });
     list.sort((a, b) => (S.fav.includes(ID(b)) - S.fav.includes(ID(a))) || (sort === 'count' ? (S.owned[ID(b)] || 0) - (S.owned[ID(a)] || 0) : a - b));
     const shown = dexMore[tier] || 60;
-    html += `<section class="dex-sec t${tier}"><h3><span class="mb">${TIERS[tier]}</span> ${got} / ${all.length}
+    html += `<section class="dex-sec t${tier}"><h3><span class="mb">${TIER_NAMES[tier]}</span> ${got} / ${all.length}
       <span class="bar"><i style="width:${got / all.length * 100}%"></i></span><small>${esc(t('missing', { n: all.length - got }))}</small></h3>
       <p class="rule">${esc(tierRule(tier))}</p>
       <div class="grid">${list.slice(0, shown).map(i => miniHTML(i)).join('')}</div>
@@ -1115,9 +1210,9 @@ async function loadPack(id) {
   PACKS[id] = { theme };
   try {
     const { meta, rows } = await getJSON(theme.data);
-    const tier = rows.map(r => r[8]), byTier = [[], [], [], [], [], []], index = {};
+    const tier = rows.map(r => r[8]), byTier = [[], [], [], [], [], [], []], index = {};
     rows.forEach((r, i) => { byTier[tier[i]].push(i); index[r[0]] = i; });
-    console.assert(byTier.every(b => b.length), `pack ${id}: every tier needs at least one card`);
+    console.assert(byTier.slice(0, 6).every(b => b.length), `pack ${id}: every tier needs at least one card`);
     Object.assign(PACKS[id], { meta, rows, tier, byTier, index });
   } catch { PACKS[id].missing = true; }
 }
@@ -1127,7 +1222,8 @@ loadPack('vocaloid').then(async () => {
   await Promise.all(PACK_IDS.filter(id => id !== 'vocaloid').map(id => loadPack(id).catch(() => {})));
   S.packs = S.packs.filter(id => PACKS[id]);
   const ok = id => S.packs.includes(id) && PACKS[id]?.rows;
-  usePack(ok(START_PACK) ? START_PACK : ok(S.pack) ? S.pack : 'vocaloid');
+  const demoOk = id => new URLSearchParams(location.search).has('demo') && PACKS[id]?.rows; // ?demo may preview a locked pack
+  usePack(ok(START_PACK) || demoOk(START_PACK) ? START_PACK : ok(S.pack) ? S.pack : 'vocaloid');
   applyI18n();
   renderMarquee();
   checkAch();
@@ -1142,7 +1238,7 @@ loadPack('vocaloid').then(async () => {
 // ── ?demo: a panel to try each opening effect and sound on its own. Never grants cards or touches the save.
 if (new URLSearchParams(location.search).has('demo')) {
   let dTier = 3, dFc = null, dIdx = 0, raysOn = false;
-  const randomOf = tier => BY_TIER[tier][Math.floor(Math.random() * BY_TIER[tier].length)];
+  const randomOf = tier => { const b = BY_TIER[tier].length ? BY_TIER[tier] : BY_TIER[5]; return b[Math.floor(Math.random() * b.length)]; };
   const stageUp = (fresh = false) => {
     if ($('stage').hidden || fresh) {
       resetStage(); $('stage').hidden = false; document.body.classList.add('noscroll');
@@ -1152,7 +1248,7 @@ if (new URLSearchParams(location.search).has('demo')) {
   const guard = fn => async () => { if (busy || !ROWS.length) return; busy = true; try { await fn(); } finally { busy = false; } };
   const ACTIONS = [
     ['Chuỗi đầy đủ', [
-      ['▶ Rút 1 (bậc đang chọn)', guard(async () => { stageUp(true); stageStart = performance.now(); await showSingle({ idx: randomOf(dTier), tier: dTier, isNew: true, fav: false }, { preview: true }); })],
+      ['▶ Rút 1 (bậc đang chọn)', guard(async () => { stageUp(true); stageStart = performance.now(); const idx = randomOf(dTier); await showSingle({ idx, tier: TIER[idx], isNew: true, fav: false }, { preview: true }); })],
       ['▶ Rút 10 (ngẫu nhiên)', guard(async () => {
         stageUp(true); stageStart = performance.now(); flipAll = false;
         const fx = FX; FX = 0;
@@ -1187,7 +1283,7 @@ if (new URLSearchParams(location.search).has('demo')) {
   const panel = document.createElement('aside');
   panel.className = 'demo';
   panel.innerHTML = `<button class="demo-head" aria-expanded="true">🎛 Thử hiệu ứng</button><div class="demo-body">
-    <div class="demo-tiers">${TIERS.map((x, i) => `<button class="mb t${i}" data-tier="${i}" aria-pressed="${i === dTier}">${x}</button>`).join('')}</div>
+    <div class="demo-tiers">${TIER_NAMES.map((x, i) => `<button class="mb t${i}" data-tier="${i}" aria-pressed="${i === dTier}">${x}</button>`).join('')}</div>
     ${ACTIONS.map(([h, list], s) => `<h5>${h}</h5><div class="demo-btns">${list.map(([label], k) => `<button data-a="${s}:${k}">${label}</button>`).join('')}</div>`).join('')}
     <p class="demo-note">Không cộng thẻ, không đổi điểm.${RM ? ' Máy đang bật "giảm chuyển động": rung màn hình và chớp sáng bị tắt.' : ''}</p></div>`;
   document.body.append(panel);
