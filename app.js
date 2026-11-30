@@ -799,10 +799,14 @@ const STEP = {
     fc.classList.add('charged', 'goatback');
     P.drift({ left: 0, right: innerWidth, top: innerHeight * 0.55, bottom: innerHeight, height: innerHeight * 0.45 }, { dur: 7, rate: 20, colors: [color, '#ffd76a', '#fff1c2'] });
     const gt = $('goat-text');
-    gt.innerHTML = `<small>${esc(t(g.memoriam ? 'inMemoriam' : 'legendArrives'))}</small><b>${esc(ROWS[idx][11]?.label || ROWS[idx][1])}</b>${g.desc ? `<span>${esc(g.desc)}</span>` : ''}${g.years ? `<em>${esc(g.years)}</em>` : ''}<i>${esc(g.why)}</i>`;
-    gt.className = 'goat-text show';
+    const nm = [...(ROWS[idx][11]?.label || ROWS[idx][1])];
+    gt.innerHTML = `<small>${esc(t(g.memoriam ? 'inMemoriam' : 'legendArrives'))}</small>
+      <b class="gname" aria-label="${esc(nm.join(''))}">${nm.map((ch, k) => `<span style="--i:${k}">${ch === ' ' ? '&nbsp;' : esc(ch)}</span>`).join('')}</b>
+      <strong class="orn" aria-hidden="true">◆ ──── ♛ ──── ◆</strong>${g.desc ? `<span class="gdesc">${esc(g.desc)}</span>` : ''}${g.years ? `<em>${esc(g.years)}</em>` : ''}<i>${esc(g.why)}</i>`;
+    gt.className = 'goat-text show ' + (g.memoriam ? 'elegant' : 'hero');
     await wait(g.memoriam ? 4200 : 3400);
-    gt.className = 'goat-text out';
+    if (!g.memoriam) Sound.play('roll', 0.55);
+    gt.className = gt.className.replace('show', 'out');
     await wait(450);
     gt.className = 'goat-text';
     st.classList.remove('goat-dim');
@@ -814,7 +818,7 @@ const STEP = {
     fc?.classList.add('charged');
     $('slam').classList.remove('out');
     $('slam').innerHTML = `<b class="t${tier}">${TIER_NAMES[tier]}</b>`;
-    Sound.play('slam'); vib(40);
+    Sound.play(tier === 6 ? 'braam' : 'slam'); vib(tier === 6 ? [60, 40, 200] : 40);
     await wait(SLAM[tier] + 140);
     $('slam').classList.add('out');
     setTimeout(() => { $('slam').innerHTML = ''; $('slam').classList.remove('out'); }, 260);
@@ -982,6 +986,7 @@ let last = null;
 async function run(opts = {}) {
   const { n = 1, min = 0, onlyNew = false, cost = 0 } = opts;
   if (busy || !ROWS.length) return;
+  if (!S.packs.includes(THEME.id)) return toast('Pack này đang khoá (chỉ xem trước) — tải lại trang để rút thật.'); // cheat/demo preview of a locked pack
   if (!consented()) { $('consent').classList.remove('nudge'); void $('consent').offsetWidth; $('consent').classList.add('nudge'); return toast(t('consentNeeded')); }
   if (n === 10 && !S.ten && !cost) return openSheet();
   if (cost > S.pt) return toast(t('notEnough', { n: cost - S.pt }));
@@ -1261,10 +1266,14 @@ loadPack('vocaloid').then(async () => {
   }
 }).catch(e => { $('lead').textContent = t('loadErr') + ` (${e.message})`; });
 
-// ── ?demo: a panel to try each opening effect and sound on its own. Never grants cards or touches the save.
-if (new URLSearchParams(location.search).has('demo')) {
-  let dTier = 3, dFc = null, dIdx = 0, raysOn = false;
+// ── Cheat panel to try every effect and sound. Open with the ` key (left of 1) or Ctrl+Alt+D, or with ?demo.
+// Preview only: never grants cards, spends points or touches the save.
+function openCheat() {
+  const existing = document.querySelector('.demo');
+  if (existing) { existing.hidden = !existing.hidden; return; }
+  let dTier = 6, dFc = null, dIdx = 0, raysOn = false, dGoat = null;
   const randomOf = tier => { const b = BY_TIER[tier].length ? BY_TIER[tier] : BY_TIER[5]; return b[Math.floor(Math.random() * b.length)]; };
+  const pickIdx = () => (dTier === 6 && dGoat != null ? dGoat : randomOf(dTier));
   const stageUp = (fresh = false) => {
     if ($('stage').hidden || fresh) {
       resetStage(); $('stage').hidden = false; document.body.classList.add('noscroll');
@@ -1274,7 +1283,7 @@ if (new URLSearchParams(location.search).has('demo')) {
   const guard = fn => async () => { if (busy || !ROWS.length) return; busy = true; try { await fn(); } finally { busy = false; } };
   const ACTIONS = [
     ['Chuỗi đầy đủ', [
-      ['▶ Rút 1 (bậc đang chọn)', guard(async () => { stageUp(true); stageStart = performance.now(); const idx = randomOf(dTier); await showSingle({ idx, tier: TIER[idx], isNew: true, fav: false }, { preview: true }); })],
+      ['▶ Rút 1 (bậc / GOAT đang chọn)', guard(async () => { stageUp(true); stageStart = performance.now(); const idx = pickIdx(); await showSingle({ idx, tier: TIER[idx], isNew: true, fav: false }, { preview: true }); })],
       ['▶ Rút 10 (ngẫu nhiên)', guard(async () => {
         stageUp(true); stageStart = performance.now(); flipAll = false;
         const fx = FX; FX = 0;
@@ -1284,40 +1293,62 @@ if (new URLSearchParams(location.search).has('demo')) {
     ]],
     ['Từng bước (bấm lần lượt)', [
       ['1. Bao bay vào', guard(async () => { stageUp(true); await STEP.enter(); })],
-      ['2. Rung + ánh sáng', guard(async () => { stageUp(); if ($('bag-wrap').classList.contains('gone')) { stageUp(true); } await STEP.charge(dTier); $('bag-wrap').classList.remove('charging'); })],
+      ['2. Rung + ánh sáng', guard(async () => { stageUp(); if ($('bag-wrap').classList.contains('gone')) stageUp(true); await STEP.charge(dTier); $('bag-wrap').classList.remove('charging'); })],
       ['3. Xé bao', guard(async () => { stageUp(); await STEP.tear(); })],
-      ['4. Thẻ trồi ra', guard(async () => { stageUp(); dIdx = randomOf(dTier); dFc = await STEP.rise(dIdx, { isNew: true }); })],
-      ['5. Thẻ hiếm rung + chữ bậc', guard(async () => { if (!dFc) return; await STEP.slam(dTier, dFc); })],
-      ['6. Lật thẻ', guard(async () => { if (!dFc) return; await STEP.flip(dFc, dTier); $('reveal').querySelector('.songs')?.classList.add('in'); })],
-      ['7. Va chạm (rung + chớp + pháo + tia)', () => { stageUp(); STEP.impact(dTier, dFc?.querySelector('.card')); }],
+      ['4. Thẻ trồi ra', guard(async () => { stageUp(); dIdx = pickIdx(); dFc = await STEP.rise(dIdx, { isNew: true }); })],
+      ['5. Màn GOAT / chữ bậc', guard(async () => { if (!dFc) return; if (TIER[dIdx] === 6) await STEP.goat(dFc, dIdx); else await STEP.slam(TIER[dIdx], dFc); })],
+      ['6. Lật thẻ', guard(async () => { if (!dFc) return; await STEP.flip(dFc, TIER[dIdx]); $('reveal').querySelector('.songs')?.classList.add('in'); })],
+      ['7. Va chạm', () => { stageUp(); STEP.impact(TIER[dIdx] ?? dTier, dFc?.querySelector('.card')); if (TIER[dIdx] === 6) tributeClip(dIdx); }],
     ]],
     ['Hiệu ứng lẻ', [
       ['Rung thẻ hiếm (bật/tắt)', () => dFc?.classList.toggle('charged')],
-      ['Rung màn hình', () => { stageUp(); shake(dTier); }],
+      ['Rung màn hình', () => { stageUp(); shake(Math.min(dTier, 5)); }],
       ['Chớp sáng', () => { stageUp(); if (RM) toast('Máy đang bật "giảm chuyển động" nên chớp sáng bị tắt'); flash(); }],
       ['Pháo giấy', () => { stageUp(); confetti(CONFETTI[dTier] || 40, CONF_COLORS[dTier].length ? CONF_COLORS[dTier] : CONF_COLORS[5]); }],
-      ['Tia sáng (bật/tắt)', () => { stageUp(); raysOn = !raysOn; $('rays').style.setProperty('--g', GLOW[dTier]); $('rays').className = raysOn ? `rays on${dTier === 5 ? ' rainbow' : ''}` : 'rays'; }],
-      ['Vòng sáng', () => { stageUp(); ring(GLOW[dTier]); }],
+      ['Tia sáng (bật/tắt)', () => { stageUp(); raysOn = !raysOn; $('rays').style.setProperty('--g', GLOW[dTier]); $('rays').className = raysOn ? `rays on${dTier === 5 ? ' rainbow' : dTier === 6 ? ' gold' : ''}` : 'rays'; }],
       ['Nổ ánh sáng', () => { stageUp(); burst(Math.max(2, dTier), dFc || $('bag-wrap')); }],
       ['Lấp lánh ✦', () => { stageUp(); sparkles(Math.max(2, dTier), dFc || $('bag'), 16); }],
-      ['Vệt sáng quét thẻ', () => { const c = dFc?.querySelector('.card'); if (!c) return toast('Bấm 4 → 6 trước để có thẻ'); c.classList.remove('sweep'); void c.offsetWidth; c.classList.add('sweep'); }],
       ['Đóng sân khấu', () => { busy = false; dFc = null; raysOn = false; $('again').hidden = false; closeStage(); }],
     ]],
-    ['Âm thanh', ['tap', 'whoosh', 'riser', 'rustle', 'promo', 'focus', 'tear', 'rise', 'slam', 'flip', 'hold', 'hit', 'newChime', 'coin', 'count', 'best', 'achieve', 'unlock']
-      .map(n => [n, () => { Sound.unlock(); if (n === 'riser') { Sound.play('riser', CHARGE[dTier] / 1000, dTier); setTimeout(() => Sound.play('riserStop'), CHARGE[dTier]); } else Sound.play(n, n === 'promo' ? Math.max(1, dTier) : n === 'hit' || n === 'rustle' ? dTier : undefined); }])],
+    ['Âm thanh', ['goatIntro', 'memoriam', 'roll', 'braam', 'hit', 'riser', 'tear', 'rise', 'slam', 'flip', 'whoosh', 'promo', 'newChime', 'coin', 'achieve', 'unlock']
+      .map(n => [n, () => { Sound.unlock(); if (n === 'riser') { Sound.play('riser', CHARGE[dTier] / 1000, Math.min(dTier, 5)); setTimeout(() => Sound.play('riserStop'), CHARGE[dTier]); } else Sound.play(n, n === 'promo' ? Math.max(1, Math.min(dTier, 5)) : n === 'hit' ? dTier : n === 'roll' ? 0.6 : undefined); }])],
   ];
   const panel = document.createElement('aside');
   panel.className = 'demo';
-  panel.innerHTML = `<button class="demo-head" aria-expanded="true">🎛 Thử hiệu ứng</button><div class="demo-body">
-    <div class="demo-tiers">${TIER_NAMES.map((x, i) => `<button class="mb t${i}" data-tier="${i}" aria-pressed="${i === dTier}">${x}</button>`).join('')}</div>
-    ${ACTIONS.map(([h, list], s) => `<h5>${h}</h5><div class="demo-btns">${list.map(([label], k) => `<button data-a="${s}:${k}">${label}</button>`).join('')}</div>`).join('')}
-    <p class="demo-note">Không cộng thẻ, không đổi điểm.${RM ? ' Máy đang bật "giảm chuyển động": rung màn hình và chớp sáng bị tắt.' : ''}</p></div>`;
   document.body.append(panel);
+  const render = () => {
+    const goats = BY_TIER[6].map(i => `<button data-goat="${i}" aria-pressed="${dGoat === i}">${esc(ROWS[i][1])}${ROWS[i][11]?.died ? ' ✝' : ''}</button>`).join('');
+    panel.innerHTML = `<button class="demo-head" aria-expanded="true">🎛 Cheat · thử hiệu ứng <small>(phím \` để ẩn/hiện)</small></button><div class="demo-body">
+      <h5>Pack</h5><div class="demo-btns">${PACK_IDS.filter(id => PACKS[id]?.rows).map(id => `<button data-pack="${id}" aria-pressed="${THEME.id === id}">${esc(PACKS[id].theme.short)}</button>`).join('')}</div>
+      <h5>Bậc</h5><div class="demo-tiers">${TIER_NAMES.map((x, i) => `<button class="mb t${i}" data-tier="${i}" aria-pressed="${i === dTier}">${x}</button>`).join('')}</div>
+      ${goats ? `<h5>Chọn GOAT</h5><div class="demo-btns"><button data-goat="" aria-pressed="${dGoat == null}">Ngẫu nhiên</button>${goats}</div>` : '<p class="demo-note">Pack này chưa có GOAT.</p>'}
+      ${ACTIONS.map(([h, list], s) => `<h5>${h}</h5><div class="demo-btns">${list.map(([label], k) => `<button data-a="${s}:${k}">${label}</button>`).join('')}</div>`).join('')}
+      <p class="demo-note">Chỉ để xem: không cộng thẻ, không đổi điểm.${RM ? ' Máy đang bật "giảm chuyển động": rung màn hình và chớp sáng bị tắt.' : ''}</p></div>`;
+  };
+  render();
   panel.addEventListener('click', e => {
     const b = e.target.closest('button'); if (!b) return;
     if (b.classList.contains('demo-head')) { const open = panel.classList.toggle('closed'); b.setAttribute('aria-expanded', !open); return; }
-    if (b.dataset.tier) { dTier = Number(b.dataset.tier); panel.querySelectorAll('[data-tier]').forEach(x => x.setAttribute('aria-pressed', x === b)); return; }
+    if (b.dataset.pack) { // unlocked: a normal switch; locked: preview only (real pulls are blocked in run())
+      if (busy) return;
+      if (S.packs.includes(b.dataset.pack)) switchPack(b.dataset.pack); else { usePack(b.dataset.pack); applyI18n(); renderMarquee(); }
+      dGoat = null; dFc = null; return render();
+    }
+    if (b.dataset.tier) { dTier = Number(b.dataset.tier); return render(); }
+    if ('goat' in b.dataset) { dGoat = b.dataset.goat === '' ? null : Number(b.dataset.goat); dTier = 6; return render(); }
     const [s, k] = b.dataset.a.split(':').map(Number);
     ACTIONS[s][1][k][1]();
   });
+}
+document.addEventListener('keydown', e => {
+  if (e.target.closest?.('input, textarea, select')) return;
+  if ((e.key === '`' && !e.ctrlKey && !e.altKey && !e.metaKey) || (e.ctrlKey && e.altKey && e.key.toLowerCase() === 'd')) {
+    if (!ROWS.length) return;
+    e.preventDefault();
+    openCheat();
+  }
+});
+if (new URLSearchParams(location.search).has('demo')) {
+  const tryOpen = () => (ROWS.length ? openCheat() : setTimeout(tryOpen, 300));
+  tryOpen();
 }

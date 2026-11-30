@@ -14,7 +14,7 @@ const Sound = (() => {
     const comp = ctx.createDynamicsCompressor();
     comp.threshold.value = -16; comp.ratio.value = 3; comp.attack.value = 0.003; comp.release.value = 0.2;
     const soft = ctx.createBiquadFilter(); soft.type = 'lowpass'; soft.frequency.value = 9000; // take the edge off everything
-    master = ctx.createGain(); master.gain.value = 0.32;
+    master = ctx.createGain(); master.gain.value = 0.48; // louder overall; the compressor keeps peaks clean
     master.connect(soft); soft.connect(comp); comp.connect(ctx.destination);
     const len = ctx.sampleRate * 1.6, buf = ctx.createBuffer(2, len, ctx.sampleRate);
     for (let c = 0; c < 2; c++) {
@@ -121,27 +121,49 @@ const Sound = (() => {
     flip: (i = 0) => { noise({ dur: 0.03, vol: 0.06, f: 3500, wet: 0.1 }); tone({ type: 'triangle', f: st(pn(i + 5)), dur: 0.22, vol: 0.07, wet: 0.5 }); },
     hold: () => tone({ f: 330, f2: 660, dur: 0.5, vol: 0.035, attack: 0.3, vib: 6, wet: 0.5 }),
     // GOAT intro: a deep bell, then a slow choir chord swelling (I -> vi -> IV -> V).
+    // GOAT intro, trailer style: a reversed swell into a huge low hit and bell, then a choir progression (I, vi, IV, V).
     goatIntro: () => {
-      boom(0, 0.35); bell(0, 0, 0.22, 2.4); bell(12, 0.02, 0.12, 2.4);
+      noise({ dur: 0.9, vol: 0.22, type: 'bandpass', f: 200, f2: 4000, q: 0.7, attack: 0.88, wet: 0.6 });
+      tone({ f: 60, f2: 120, dur: 0.9, vol: 0.12, attack: 0.85, wet: 0.2 });
+      const h = 0.9;
+      tone({ f: 70, f2: 30, t: h, dur: 1.6, vol: 0.9, wet: 0.4 }); noise({ t: h, dur: 0.5, vol: 0.25, type: 'lowpass', f: 500, wet: 0.5 });
+      bell(-12, h, 0.32, 3); bell(0, h, 0.26, 3); bell(12, h + 0.02, 0.14, 2.6);
       [[0, 4, 7, 14], [-3, 4, 9, 12], [-7, 0, 5, 9], [-5, 2, 7, 11]].forEach((ch, k) => {
-        pad(ch, 0.6 + k * 0.75, 1.1, 0.05);
-        ch.forEach(n => [-10, 10].forEach(d => tone({ type: 'sawtooth', f: st(n), t: 0.6 + k * 0.75, dur: 1.1, vol: 0.012, attack: 0.4, lp: 1500, detune: d })));
+        const t0 = h + 0.5 + k * 0.7;
+        pad(ch, t0, 1.05, 0.09);
+        ch.forEach(n => [-12, 0, 12].forEach(d => tone({ type: 'sawtooth', f: st(n - 12), t: t0, dur: 1.05, vol: 0.022, attack: 0.35, lp: 1700, detune: d })));
+        tone({ f: st(ch[0] - 24), t: t0, dur: 1.05, vol: 0.18, attack: 0.05 });
       });
-      shimmer(2.2, 1.6, 0.05); sparkle(10, 2.4, 1.2);
+      shimmer(h + 2, 1.6, 0.07); sparkle(12, h + 2.2, 1.2);
+    },
+    // Snare roll that speeds up and grows, leading into the slam.
+    roll: (secs = 0.6) => {
+      let t = 0, gap = 0.07;
+      while (t < secs) { noise({ t, dur: 0.05, vol: 0.06 + 0.22 * (t / secs), type: 'bandpass', f: 1800, q: 0.9, wet: 0.3 }); t += gap; gap = Math.max(0.025, gap * 0.9); }
+      tone({ f: 200, f2: 800, dur: secs, vol: 0.06, attack: secs * 0.9, wet: 0.4 });
+    },
+    // BRAAM: detuned low brass with a low filter, a big hit and a crash.
+    braam: () => {
+      [0, 7, 12].forEach(n => [-15, 0, 15].forEach(d => tone({ type: 'sawtooth', f: st(n - 36), t: 0, dur: 1.8, vol: 0.06, attack: 0.03, lp: 900, detune: d })));
+      [0, 12].forEach(n => tone({ type: 'square', f: st(n - 36), dur: 1.4, vol: 0.05, attack: 0.02, lp: 600 }));
+      tone({ f: 80, f2: 32, dur: 1.2, vol: 1, wet: 0.3 }); noise({ dur: 0.35, vol: 0.3, type: 'lowpass', f: 700, wet: 0.4 });
+      noise({ dur: 2.2, vol: 0.2, type: 'highpass', f: 6000, f2: 3500, wet: 0.8 });
     },
     // In memoriam: a soft bell melody moving from minor to major over a quiet pad. No drums.
     memoriam: () => {
-      pad([-3, 0, 4], 0, 2.2, 0.035); pad([0, 4, 7], 2.0, 2.6, 0.035);
-      [[9, 0], [7, 0.55], [4, 1.1], [7, 1.65], [12, 2.3], [11, 2.85], [12, 3.4]].forEach(([n, at]) => bell(n, at, 0.11, 1.8));
+      tone({ f: 55, f2: 35, dur: 2.4, vol: 0.35, attack: 0.05 });
+      pad([-3, 0, 4], 0, 2.2, 0.07); pad([0, 4, 7], 2.0, 2.6, 0.07);
+      [[9, 0], [7, 0.55], [4, 1.1], [7, 1.65], [12, 2.3], [11, 2.85], [12, 3.4]].forEach(([n, at]) => { bell(n, at, 0.18, 2); bell(n - 12, at, 0.08, 2); });
       shimmer(2.6, 2, 0.03);
     },
     hit: (tier = 0, memoriam = false) => {
       if (tier === 6) {
-        if (memoriam) { pad([0, 4, 7, 11, 14], 0, 3, 0.05); arp([12, 16, 19, 24], 0.05, 0.16, 0.12); shimmer(0.1, 2.5, 0.05); return sparkle(14, 0.4, 2); }
-        boom(0, 0.65); arp([0, 4, 7, 12, 16, 19, 24, 28], 0, 0.08, 0.17);
-        pad([0, 4, 7, 11, 14, 19], 0.1, 3, 0.07);
-        [0, 4, 7, 12].forEach(n => [-12, 12].forEach(d => tone({ type: 'sawtooth', f: st(n), t: 0.1, dur: 2.8, vol: 0.02, attack: 0.5, lp: 1800, detune: d })));
-        shimmer(0.1, 2.6, 0.1); return sparkle(22, 0.3, 2);
+        if (memoriam) { tone({ f: 65, f2: 40, dur: 1.6, vol: 0.4 }); pad([0, 4, 7, 11, 14], 0, 3.4, 0.085); arp([12, 16, 19, 24, 28], 0.05, 0.2, 0.17); shimmer(0.1, 2.8, 0.07); return sparkle(16, 0.4, 2.2); }
+        boom(0, 0.9); tone({ f: 55, f2: 30, dur: 1.4, vol: 0.6 }); arp([0, 4, 7, 12, 16, 19, 24, 28, 31], 0, 0.07, 0.22);
+        pad([0, 4, 7, 11, 14, 19], 0.1, 3.2, 0.11);
+        [0, 4, 7, 12].forEach(n => [-12, 0, 12].forEach(d => tone({ type: 'sawtooth', f: st(n), t: 0.1, dur: 3, vol: 0.03, attack: 0.4, lp: 2000, detune: d })));
+        noise({ t: 0.05, dur: 2.4, vol: 0.18, type: 'highpass', f: 6000, f2: 3500, wet: 0.8 });
+        shimmer(0.1, 2.8, 0.12); return sparkle(26, 0.3, 2);
       }
       if (tier === 0) return arp([12, 16], 0, 0.06, 0.12);
       if (tier === 1) return arp([12, 16, 19], 0, 0.055, 0.14);
