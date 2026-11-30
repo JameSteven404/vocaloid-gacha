@@ -23,6 +23,10 @@ console.assert(Math.abs(RATE.reduce((a, b) => a + b, 0) - 100) < 1e-9, 'rates mu
 
 // Reduced motion only drops screen shake and strobe flash; the reveal itself is the game, so timing stays the same.
 const RM = matchMedia('(prefers-reduced-motion: reduce)').matches, SPEED = 1;
+// Weak device (<= 4 GB RAM or <= 4 cores): lighter mode with fewer particles and no ambient motion.
+const LITE = (navigator.deviceMemory > 0 && navigator.deviceMemory <= 4) || (navigator.hardwareConcurrency > 0 && navigator.hardwareConcurrency <= 4);
+if (LITE) document.documentElement.classList.add('lite');
+const PMUL = LITE ? 0.5 : 1;
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const vib = p => { try { navigator.vibrate?.(p); } catch {} };
@@ -53,6 +57,8 @@ function openRules() {
   const items = (ytPack ? [
     t(THEME.source?.wikidataClass ? 'el.ytSourceWd' : 'el.ytSource', { n: THEME.source?.search?.queries?.length || 0 }),
     E.contentShare ? t('el.share', { p: Math.round(E.contentShare.min * 100), n: E.contentShare.sample, kind: t(THEME.kind) }) : t('el.vtuber'),
+    E.excludeMadeForKids && t('el.noKids'),
+    E.excludeNamePatterns?.length && t('el.noAgency'),
     E.dedupeByChannel && t('el.dedupe'),
     E.activeWithinDays && t('el.active', { n: Math.round(E.activeWithinDays / 30) }),
     t('el.featuredVideo'),
@@ -275,7 +281,7 @@ function applyI18n() {
 }
 
 function renderMarquee() {
-  const rows = [0, 1, 2].map(() => Array.from({ length: 14 }, () => Math.floor(Math.random() * ROWS.length)));
+  const rows = Array.from({ length: LITE ? 2 : 3 }, () => Array.from({ length: LITE ? 8 : 10 }, () => Math.floor(Math.random() * ROWS.length)));
   $('marquee').innerHTML = rows.map((r, k) => `<div class="mrow" style="--d:${120 + k * 15}s">${[...r, ...r].map(i => miniHTML(i, { forceLock: !S.owned[ID(i)], plain: true })).join('')}</div>`).join('');
 }
 
@@ -447,7 +453,7 @@ const P = (() => {
   }
   function resize() {
     if (!cv) return;
-    const d = Math.min(2, devicePixelRatio || 1);
+    const d = Math.min(LITE ? 1 : 1.5, devicePixelRatio || 1); // particles are soft; full retina resolution is wasted work
     cv.width = innerWidth * d; cv.height = innerHeight * d;
     ctx.setTransform(d, 0, 0, d, 0, 0);
   }
@@ -501,6 +507,7 @@ const P = (() => {
   return {
     // Radial explosion from (x, y) that slows down: glowing dots, some stars.
     burst(x, y, { n = 60, colors = RAINBOW, speed = [250, 900], size = [2, 6], life = [0.7, 1.6], stars = 0.15, g = 60 } = {}) {
+      n = Math.round(n * PMUL);
       for (let k = 0; k < n; k++) {
         const a = Math.random() * Math.PI * 2, v = rnd(...speed);
         add({ type: Math.random() < stars ? 'star' : 'glow', x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, g, drag: 0.9, size: rnd(...size), life: rnd(...life), color: pick(colors), shrink: true });
@@ -508,6 +515,7 @@ const P = (() => {
     },
     // Particles drawn in from a wide ring, all arriving at (x, y) after `dur` seconds.
     converge(x, y, { n = 80, colors = RAINBOW, radius = 500, dur = 1.1 } = {}) {
+      n = Math.round(n * PMUL);
       for (let k = 0; k < n; k++) {
         const a = Math.random() * Math.PI * 2, r = radius * rnd(0.6, 1.1), d = dur * rnd(0.7, 1);
         add({ type: 'glow', x: x + Math.cos(a) * r, y: y + Math.sin(a) * r, vx: -Math.cos(a) * r / d, vy: -Math.sin(a) * r / d, drag: 1, size: rnd(1.5, 4), life: d, color: pick(colors), fadeIn: true });
@@ -515,6 +523,7 @@ const P = (() => {
     },
     // Paper confetti falling across the screen with a flutter.
     confetti(n, colors) {
+      n = Math.round(n * PMUL);
       for (let k = 0; k < n; k++) {
         add({ type: 'confetti', x: rnd(0, innerWidth), y: rnd(-innerHeight * 0.3, -10), vx: rnd(-70, 70), vy: rnd(60, 240), g: 260, drag: 0.985,
           w: rnd(6, 11), h: rnd(9, 16), rot: rnd(0, 6.3), vr: rnd(-6, 6), vf: rnd(5, 12), life: rnd(2.4, 3.6), color: pick(colors) });

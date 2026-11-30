@@ -2,32 +2,81 @@
   "id": "vtuber",
   "title": "VTuber Gacha",
   "short": "VTUBER",
-  "kind": { "vi": "kênh VTuber", "en": "VTuber channel", "ja": "VTuber" },
+  "kind": {
+    "vi": "kênh VTuber",
+    "en": "VTuber channel",
+    "ja": "VTuber"
+  },
   "data": "data/vtuber.json",
   "unlockCost": 300,
   "featured": "video",
-
   "source": {
     "type": "youtube",
     "wikidataClass": "Q55155641",
     "search": {
-      "queries": ["vtuber", "virtual youtuber", "バーチャルYouTuber", "Vtuber 歌ってみた", "버튜버", "vtuber indonesia", "vtuber español", "vtuber brasil", "虚拟主播"],
+      "queries": [
+        "vtuber",
+        "virtual youtuber",
+        "バーチャルYouTuber",
+        "Vtuber 歌ってみた",
+        "버튜버",
+        "vtuber indonesia",
+        "vtuber español",
+        "vtuber brasil",
+        "虚拟主播"
+      ],
       "pages": 2
     }
   },
-
   "eligibility": {
-    "onTopic": "Listed as a VTuber on Wikidata, or the channel's name, description or keywords say VTuber",
-    "keywords": ["vtuber", "v-tuber", "virtual youtuber", "virtual streamer", "バーチャルyoutuber", "vチューバー", "ブイチューバー", "버튜버", "버추얼", "虚拟主播", "虛擬主播", "virtual liver", "envtuber", "idvtuber"],
+    "onTopic": "The VTuber persona itself on Wikidata (not a real person or a company), or the channel's name, description or keywords say VTuber",
+    "keywords": [
+      "vtuber",
+      "v-tuber",
+      "virtual youtuber",
+      "virtual streamer",
+      "バーチャルyoutuber",
+      "vチューバー",
+      "ブイチューバー",
+      "버튜버",
+      "버추얼",
+      "虚拟主播",
+      "虛擬主播",
+      "virtual liver",
+      "envtuber",
+      "idvtuber"
+    ],
     "dedupeByChannel": true,
     "minSubscribers": 10000,
     "excludeHiddenSubscribers": true,
     "minVideos": 10,
     "activeWithinDays": 365,
-    "excludeChannelIds": []
+    "excludeChannelIds": [],
+    "excludeMadeForKids": true,
+    "excludeNamePatterns": [
+      "official",
+      "公式",
+      "group",
+      "グループ",
+      "事務所",
+      "agency",
+      "production",
+      "プロダクション",
+      "切り抜き",
+      "clips",
+      "翻訳",
+      "translation",
+      "fan channel"
+    ]
   },
-
   "tiers": {
-    "subscribers": { "LR": 2500000, "UR": 1000000, "SSR": 400000, "SR": 150000, "R": 40000, "N": 10000 }
+    "subscribers": {
+      "LR": 2500000,
+      "UR": 1500000,
+      "SSR": 700000,
+      "SR": 300000,
+      "R": 100000,
+      "N": 10000
+    }
   }
 }

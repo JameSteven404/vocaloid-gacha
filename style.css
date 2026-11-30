@@ -38,7 +38,8 @@ button { cursor: pointer; }
 
 /* background */
 .bg { position: fixed; inset: 0; z-index: -1; overflow: hidden; background-image: radial-gradient(#0000000d 1px, transparent 1px); background-size: 20px 20px; }
-.bg i { position: absolute; width: 46vmax; height: 46vmax; border-radius: 50%; filter: blur(70px); opacity: .42; animation: drift 40s ease-in-out infinite alternate; }
+.bg i { position: absolute; width: 60vmax; height: 60vmax; border-radius: 50%; opacity: .5; animation: drift 40s ease-in-out infinite alternate; will-change: transform;
+  -webkit-mask: radial-gradient(circle, #000 0, #0006 35%, transparent 68%); mask: radial-gradient(circle, #000 0, #0006 35%, transparent 68%); } /* masked gradient, no blur filter */
 .bg i:nth-child(1) { background: #ffc9dc; left: -10%; top: -15%; }
 .bg i:nth-child(2) { background: #c4f1ec; right: -15%; top: 10%; animation-delay: -8s; }
 .bg i:nth-child(3) { background: #e4d2ff; left: 20%; bottom: -25%; animation-delay: -16s; }
@@ -74,7 +75,9 @@ main { max-width: 1100px; margin: 0 auto; padding: 16px; }
 .hero { position: relative; height: clamp(360px, 50vh, 470px); display: grid; place-items: center; overflow: hidden; margin: 0 -16px; }
 .hero::after { content: ''; position: absolute; inset: 0; background: radial-gradient(circle at 50% 50%, transparent 30%, #fff 78%); pointer-events: none; }
 .marquee { position: absolute; inset: 0; display: flex; flex-direction: column; justify-content: center; gap: 14px; opacity: .5; transform: rotate(-8deg) scale(1.25); pointer-events: none; }
-.mrow { display: flex; gap: 10px; width: max-content; animation: scroll var(--d) linear infinite; }
+.mrow { display: flex; gap: 10px; width: max-content; animation: scroll var(--d) linear infinite; will-change: transform; }
+.marquee .mini { box-shadow: none; }
+.marquee .mini.locked .micon img { filter: none; opacity: .14; } /* no per-image blur while scrolling */
 .mrow:nth-child(2) { animation-direction: reverse; }
 .mrow .mini { width: 96px; }
 @keyframes scroll { to { transform: translateX(-50%); } }
@@ -150,7 +153,7 @@ main { max-width: 1100px; margin: 0 auto; padding: 16px; }
 /* overlays: open + close motion */
 .sheet, .viewer, .stage { animation: fadeIn .22s var(--ease); }
 .sheet.closing, .viewer.closing, .stage.closing { animation: fadeOut .2s ease forwards; }
-.sheet { position: fixed; inset: 0; z-index: 40; background: #0007; backdrop-filter: blur(3px); display: flex; align-items: flex-end; justify-content: center; }
+.sheet { position: fixed; inset: 0; z-index: 40; background: #0009; display: flex; align-items: flex-end; justify-content: center; }
 .sheet-panel { background: #fff; width: min(560px, 100%); border-radius: 22px 22px 0 0; padding: 20px 16px max(20px, env(safe-area-inset-bottom)); max-height: 85vh; overflow: auto; animation: sheetUp .32s var(--ease); }
 .sheet.closing .sheet-panel { animation: sheetDown .2s ease forwards; }
 @keyframes sheetUp { from { transform: translateY(100%); } }
@@ -174,10 +177,10 @@ main { max-width: 1100px; margin: 0 auto; padding: 16px; }
 @keyframes speed { to { transform: rotate(7deg); } }
 /* Light rays behind a rare card: soft blurred beams plus a central glow, so they read as light coming from
    the card. They flare at the flip, then settle to a gentle glow that turns very slowly. */
-.rays { position: absolute; left: 50%; top: 45%; width: 190vmax; height: 190vmax; transform: translate(-50%, -50%); pointer-events: none; opacity: 0;
+.rays { position: absolute; left: 50%; top: 45%; width: 150vmax; height: 150vmax; transform: translate(-50%, -50%); pointer-events: none; opacity: 0;
   background: radial-gradient(circle, color-mix(in srgb, var(--g, #fff) 55%, transparent) 0, transparent 22%),
     repeating-conic-gradient(from 0deg, transparent 0deg, color-mix(in srgb, var(--g, #fff) 26%, transparent) 6deg, transparent 12deg, transparent 24deg);
-  filter: blur(6px);
+  will-change: transform, opacity;
   -webkit-mask: radial-gradient(circle, #000 0, #0009 14%, transparent 38%); mask: radial-gradient(circle, #000 0, #0009 14%, transparent 38%); }
 .rays.on { animation: raysFlare 1.4s var(--ease) forwards, spin 60s linear infinite; }
 @keyframes raysFlare { 0% { opacity: 0; scale: .6; } 25% { opacity: 1; scale: 1.08; } 100% { opacity: .45; scale: 1; } }
@@ -218,7 +221,7 @@ main { max-width: 1100px; margin: 0 auto; padding: 16px; }
 .bag-wrap.torn .slit { opacity: 0 !important; transition: opacity .2s; }
 .bag-wrap.torn .pack-body { animation: packDrop .5s .25s ease-in forwards; }
 @keyframes packDrop { to { transform: translateY(160px); opacity: 0; } }
-.ring { position: absolute; width: 230px; height: 230px; border-radius: 50%; border: 3px solid; pointer-events: none; filter: blur(.5px); }
+.ring { position: absolute; width: 230px; height: 230px; border-radius: 50%; border: 3px solid; pointer-events: none; }
 
 .slam { position: absolute; inset: 0; display: grid; place-items: center; pointer-events: none; z-index: 5; }
 .slam b { font-size: clamp(90px, 28vw, 220px); font-weight: 900; letter-spacing: -.05em; background: var(--f); -webkit-background-clip: text; background-clip: text; color: transparent;
@@ -242,8 +245,8 @@ main { max-width: 1100px; margin: 0 auto; padding: 16px; }
 .card.t5.sweep .face::after { background: linear-gradient(105deg, transparent 25%, #ff8fbf 38%, #ffe27a 44%, #fff 50%, #8ff0c2 56%, #8fc6ff 62%, transparent 75%); background-size: 300% 100%; mix-blend-mode: soft-light; }
 @keyframes sweepCard { from { background-position: 100% 0; } to { background-position: 0 0; } }
 .stage.lr { background: radial-gradient(circle at 50% 42%, #2d1d3f, #07070b 72%); }
-.stage.lr::before { content: ''; position: absolute; inset: -30%; pointer-events: none; opacity: .28; filter: blur(60px);
-  background: conic-gradient(from var(--spin), #ff8fbf, #ffe27a, #8ff0c2, #8fc6ff, #c9a2ff, #ff8fbf); animation: spinvar 5s linear infinite, fadeIn .8s ease both; }
+.stage.lr::before { content: ''; position: absolute; inset: 0; pointer-events: none; opacity: .32; background: radial-gradient(circle at 30% 35%, #ff8fbf88, transparent 45%), radial-gradient(circle at 70% 40%, #8fc6ff88, transparent 45%), radial-gradient(circle at 50% 75%, #ffe27a66, transparent 50%); animation: fadeIn .8s ease both, lrBreathe 3s ease-in-out .8s infinite alternate; }
+@keyframes lrBreathe { to { opacity: .5; } }
 @keyframes slamOut { to { transform: scale(1.6); opacity: 0; filter: blur(6px); } }
 
 /* ?demo panel */
@@ -263,7 +266,7 @@ main { max-width: 1100px; margin: 0 auto; padding: 16px; }
 .demo-note { margin: 12px 0 0; font-size: 11px; color: var(--muted); }
 .hint { position: absolute; bottom: 14px; color: #fff8; font-size: 12px; margin: 0; letter-spacing: .05em; animation: fadeIn 1s .6s both; }
 .stage-actions { display: flex; gap: 10px; flex-wrap: wrap; justify-content: center; animation: rise .35s var(--ease); }
-.stage .pill { background: #ffffff1f; color: #fff; backdrop-filter: blur(6px); }
+.stage .pill { background: #ffffff26; color: #fff; }
 .stage .pill:hover { background: #ffffff33; }
 .stage .pill.main { background: #fff; color: #000; }
 .flash { position: fixed; inset: 0; pointer-events: none; opacity: 0; z-index: 31; }
@@ -350,7 +353,7 @@ main { max-width: 1100px; margin: 0 auto; padding: 16px; }
 .card.t5 .frame, .card.t5 .badge, .mini.t5, .slam b.t5 { animation: spinvar 6s linear infinite; }
 
 /* featured songs */
-.songs { width: var(--cw); padding: 10px; border-radius: 16px; background: #ffffff10; border: 1px solid #ffffff1f; backdrop-filter: blur(10px); color: #fff;
+.songs { width: var(--cw); padding: 10px; border-radius: 16px; background: #ffffff10; border: 1px solid #ffffff1f; background-color: #12141ccc; color: #fff;
   opacity: 0; transform: translateY(12px); transition: opacity .45s .25s var(--ease), transform .45s .25s var(--ease); }
 .songs.in { opacity: 1; transform: none; }
 .songs h4 { margin: 2px 4px 6px; font-size: 11px; letter-spacing: .12em; text-transform: uppercase; opacity: .7; }
@@ -376,7 +379,7 @@ main { max-width: 1100px; margin: 0 auto; padding: 16px; }
 .mcount { position: absolute; z-index: 2; bottom: 5px; right: 5px; background: #000c; color: #fff; font-size: 10px; font-weight: 700; padding: 1px 6px; border-radius: 4px; }
 .mfav { position: absolute; z-index: 2; bottom: 3px; left: 6px; color: #ff4d6d; font-size: 15px; text-shadow: 0 0 3px #fff; }
 .mini.locked { background: #dcdcdc; box-shadow: none; }
-.mini.locked .micon img { filter: grayscale(1) blur(6px); opacity: .4; }
+.mini.locked .micon img { filter: grayscale(1); opacity: .22; } /* blur on hundreds of images was the costliest part of scrolling */
 .mini.locked .mb { background: #a9a9a9; box-shadow: none; }
 .mini.locked .mn { color: #8a8a8a; }
 .mini.locked .mno { color: #777; }
@@ -402,7 +405,7 @@ button.mini:not(.locked):hover { transform: translateY(-3px); box-shadow: 0 10px
 @keyframes wob { 0%, 100% { transform: rotate(0); } 25% { transform: rotate(2.5deg) scale(1.04); } 75% { transform: rotate(-2.5deg) scale(1.04); } }
 
 /* viewer */
-.viewer { position: fixed; inset: 0; z-index: 45; background: #07070bd9; backdrop-filter: blur(6px); display: grid; place-items: center; padding: 20px 16px; overflow: auto; }
+.viewer { position: fixed; inset: 0; z-index: 45; background: #07070bed; display: grid; place-items: center; padding: 20px 16px; overflow: auto; }
 .viewer-in { display: flex; flex-direction: column; align-items: center; gap: 14px; color: #fff; animation: zoomIn .35s var(--spring); }
 .viewer.closing .viewer-in { animation: zoomOut .2s ease forwards; }
 @keyframes zoomIn { from { transform: scale(.88) translateY(14px); opacity: 0; } }
@@ -459,7 +462,7 @@ button.mini:not(.locked):hover { transform: translateY(-3px); box-shadow: 0 10px
 
 /* toasts, points fly */
 .toasts { position: fixed; top: 74px; left: 50%; transform: translateX(-50%); z-index: 60; display: flex; flex-direction: column; gap: 8px; align-items: center; pointer-events: none; }
-.toast { background: #0f0f0fee; color: #fff; padding: 10px 16px; border-radius: 14px; display: flex; gap: 10px; align-items: baseline; box-shadow: 0 10px 30px #0004; backdrop-filter: blur(8px);
+.toast { background: #0f0f0fee; color: #fff; padding: 10px 16px; border-radius: 14px; display: flex; gap: 10px; align-items: baseline; box-shadow: 0 10px 30px #0004;
   animation: toastIn .4s var(--spring); transition: opacity .35s, transform .35s var(--ease); }
 @keyframes toastIn { from { opacity: 0; transform: translateY(-14px) scale(.95); } }
 .toast small { color: var(--accent); font-weight: 700; } .toast span { color: #ffcf40; font-weight: 900; }
@@ -555,3 +558,10 @@ footer { text-align: center; color: var(--muted); font-size: 12px; padding: 30px
 .pack[data-pack=minecraft] .pk-logo::after { display: none; }
 .pack[data-pack=minecraft] .pk-foot { position: relative; z-index: 1; margin-left: 0; color: #fff; text-shadow: 2px 2px 0 #000; font-weight: 400; letter-spacing: .1em; background: #00000066; padding: 3px 8px; }
 .pack[data-pack=minecraft] .pk-foot span:first-child { font-size: inherit; color: #fff; text-shadow: 2px 2px 0 #000; letter-spacing: .1em; }
+
+/* Pause everything behind an open overlay (the hero keeps animating otherwise), and a lighter mode for weak devices. */
+body.noscroll .bg i, body.noscroll .mrow, body.noscroll .pack-btn, body.noscroll .pack-btn *, body.noscroll .pack-btn *::before { animation-play-state: paused !important; }
+.lite .bg i, .lite .mrow { animation: none !important; }
+.lite .top, .lite .dock { backdrop-filter: none; background: #fffffff2; }
+.lite .pk-roll, .lite .vt-chat i, .lite .pk-eq i { animation: none !important; }
+.lite .rays.on { animation: raysFlare 1.4s var(--ease) forwards; }

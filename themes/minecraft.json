@@ -2,33 +2,94 @@
   "id": "minecraft",
   "title": "Minecraft Gacha",
   "short": "MINECRAFT",
-  "kind": { "vi": "kênh Minecraft", "en": "Minecraft channel", "ja": "マイクラ実況者" },
+  "kind": {
+    "vi": "kênh Minecraft",
+    "en": "Minecraft channel",
+    "ja": "マイクラ実況者"
+  },
   "data": "data/minecraft.json",
   "unlockCost": 300,
   "featured": "video",
-
   "source": {
     "type": "youtube",
     "search": {
-      "queries": ["minecraft", "minecraft survival", "minecraft hardcore", "minecraft roleplay", "minecraft animation", "minecraft builds",
-        "マイクラ", "마인크래프트", "майнкрафт", "我的世界", "minecraft español", "minecraft português", "minecraft indonesia",
-        "minecraft deutsch", "minecraft français", "minecraft tiếng việt"],
+      "queries": [
+        "minecraft",
+        "minecraft survival",
+        "minecraft hardcore",
+        "minecraft roleplay",
+        "minecraft animation",
+        "minecraft builds",
+        "マイクラ",
+        "마인크래프트",
+        "майнкрафт",
+        "我的世界",
+        "minecraft español",
+        "minecraft português",
+        "minecraft indonesia",
+        "minecraft deutsch",
+        "minecraft français",
+        "minecraft tiếng việt",
+        "hermitcraft",
+        "minecraft smp",
+        "minecraft redstone"
+      ],
       "pages": 2
+    },
+    "videoSearch": {
+      "q": "minecraft",
+      "regions": [
+        "US",
+        "BR",
+        "MX",
+        "ES",
+        "RU",
+        "JP",
+        "KR",
+        "DE",
+        "FR",
+        "ID",
+        "VN",
+        "TH",
+        "TR",
+        "IN",
+        "PH"
+      ]
     }
   },
-
   "eligibility": {
-    "onTopic": "At least half of the 30 most recent uploads have Minecraft in the title or tags",
-    "contentShare": { "terms": ["minecraft", "マイクラ", "マインクラフト", "마인크래프트", "마크", "майнкрафт", "我的世界", "minecraft"], "min": 0.5, "sample": 30 },
+    "onTopic": "At least 35% of the 30 most recent uploads have Minecraft in the title or tags",
+    "contentShare": {
+      "terms": [
+        "minecraft",
+        "マイクラ",
+        "マインクラフト",
+        "마인크래프트",
+        "마크",
+        "майнкрафт",
+        "我的世界",
+        "minecraft"
+      ],
+      "min": 0.35,
+      "sample": 30
+    },
     "dedupeByChannel": true,
     "minSubscribers": 50000,
     "excludeHiddenSubscribers": true,
     "minVideos": 20,
     "activeWithinDays": 365,
-    "excludeChannelIds": ["UC1sELGmy5jp5fQUugmuYlXQ"]
+    "excludeChannelIds": [
+      "UC1sELGmy5jp5fQUugmuYlXQ"
+    ]
   },
-
   "tiers": {
-    "subscribers": { "LR": 20000000, "UR": 10000000, "SSR": 3000000, "SR": 1000000, "R": 300000, "N": 50000 }
+    "subscribers": {
+      "LR": 20000000,
+      "UR": 10000000,
+      "SSR": 3000000,
+      "SR": 1000000,
+      "R": 300000,
+      "N": 50000
+    }
   }
 }

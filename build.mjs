@@ -14,7 +14,7 @@ const { source, eligibility: E, tiers } = theme;
 // The key comes from the environment or a local, git-ignored .env file (YT_API_KEY=...).
 const envFile = new URL('.env', import.meta.url);
 if (!process.env.YT_API_KEY && existsSync(envFile)) {
-  const m = readFileSync(envFile, 'utf8').match(/^\s*YT_API_KEY\s*=\s*(\S+)/m);
+  const m = readFileSync(envFile, 'utf8').match(/^\s*YT_API_KEY\s*=\s*["']?([^"'\s]+)["']?/m); // quotes optional
   if (m) process.env.YT_API_KEY = m[1];
 }
 const KEY = process.env.YT_API_KEY;
@@ -104,11 +104,22 @@ if (source.type === 'youtube') {
   // 1. Candidates. a) Wikidata items that are VTubers (occupation, or instance of a subclass) with a channel ID.
   const cands = new Map(); // channelId -> { wikidata, label }
   if (source.wikidataClass) {
-    const q = `SELECT ?ch (SAMPLE(?l) AS ?label) WHERE { { ?i wdt:P106 wd:${source.wikidataClass} } UNION { ?i wdt:P31/wdt:P279* wd:${source.wikidataClass} }
-      ?i wdt:P2397 ?ch . OPTIONAL { ?i rdfs:label ?l FILTER(LANG(?l) = "ja") } } GROUP BY ?ch`;
+    // Only the persona itself counts on Wikidata alone. Real people who also stream as a VTuber (instance of human)
+    // and organisations still enter as candidates but must pass the keyword check like search results.
+    // Persona = instance of (a subclass of) VTuber, or of a fictional character/human. Cheap to test, unlike "is an organisation".
+    const q = `SELECT ?ch (SAMPLE(?l) AS ?label) (MAX(?p) AS ?persona) WHERE { { ?i wdt:P106 wd:${source.wikidataClass} } UNION { ?i wdt:P31/wdt:P279* wd:${source.wikidataClass} }
+      ?i wdt:P2397 ?ch . OPTIONAL { ?i rdfs:label ?l FILTER(LANG(?l) = "ja") }
+      BIND(EXISTS { ?i wdt:P31/wdt:P279* wd:${source.wikidataClass} } || EXISTS { ?i wdt:P31 ?ft . VALUES ?ft { wd:Q15632617 wd:Q95074 wd:Q15773347 wd:Q4271324 } } AS ?p) } GROUP BY ?ch`;
     const r = await fetch('https://query.wikidata.org/sparql?query=' + encodeURIComponent(q), { headers: { Accept: 'application/sparql-results+json', 'User-Agent': 'gacha-builder/1.0' } });
     if (!r.ok) throw new Error('Wikidata ' + r.status);
-    for (const b of (await r.json()).results.bindings) if (/^UC[\w-]{22}$/.test(b.ch.value)) cands.set(b.ch.value, { wikidata: true, label: b.label?.value || '' });
+    let people = 0;
+    for (const b of (await r.json()).results.bindings) {
+      if (!/^UC[\w-]{22}$/.test(b.ch.value)) continue;
+      const persona = b.persona?.value === 'true';
+      if (!persona) people++;
+      cands.set(b.ch.value, { wikidata: persona, label: b.label?.value || '' });
+    }
+    console.log(`wikidata people/organisations needing the keyword check: ${people}`);
     console.log(`wikidata: ${cands.size}`);
   }
   // b) YouTube channel search in several languages (100 units per page).
@@ -121,20 +132,29 @@ if (source.type === 'youtube') {
       if (!token) break;
     }
   }
+  // c) Most-viewed videos for a query in each region: big creators surface here even when channel search misses them.
+  const vs = source.videoSearch;
+  for (const regionCode of vs?.regions || []) {
+    const r = await yt('search', { part: 'snippet', type: 'video', q: vs.q, order: 'viewCount', regionCode, maxResults: 50 }, 100);
+    for (const it of r.items || []) { const id = it.snippet?.channelId; if (id && !cands.has(id)) cands.set(id, { wikidata: false, label: '' }); }
+  }
   console.log(`candidates: ${cands.size}`);
 
   // 2. Channel details, 50 per call: hidden count, minimum subscribers and videos, on-topic keywords.
   const ids = [...cands.keys()], info = {};
   for (let i = 0; i < ids.length; i += 50) {
-    const r = await yt('channels', { part: 'snippet,statistics,contentDetails,brandingSettings', id: ids.slice(i, i + 50).join(','), maxResults: 50 });
+    const r = await yt('channels', { part: 'snippet,statistics,contentDetails,brandingSettings,status', id: ids.slice(i, i + 50).join(','), maxResults: 50 });
     for (const c of r.items || []) info[c.id] = c;
   }
   const kw = (E.keywords || []).map(k => k.toLowerCase());
+  const namePat = E.excludeNamePatterns?.length ? new RegExp(E.excludeNamePatterns.map(p => p.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|'), 'i') : null;
   const pre = [];
   for (const id of ids) {
     const c = info[id];
     if (!c) { drop('channelNotFound'); continue; }
     if ((E.excludeChannelIds || []).includes(id)) { drop('excludedByHand'); continue; }
+    if (E.excludeMadeForKids && c.status?.madeForKids) { drop('madeForKids'); continue; }
+    if (namePat && namePat.test(c.snippet.title)) { drop('agencyOrClips'); continue; }
     if (E.excludeHiddenSubscribers && c.statistics.hiddenSubscriberCount) { drop('hiddenSubscribers'); continue; }
     if (Number(c.statistics.subscriberCount) < E.minSubscribers) { drop('belowMinSubscribers'); continue; }
     if (Number(c.statistics.videoCount) < E.minVideos) { drop('tooFewVideos'); continue; }
