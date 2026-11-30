@@ -446,13 +446,28 @@ const STEP = {
     Sound.play('tear'); vib(25);
     await wait(320);
   },
-  // The face-down card rises out of the pack. Returns the flip-card element.
+  // One continuous move of the same card: it slides up out of the pack's mouth (small), then zooms to the
+  // centre at full size. Offsets are measured from the real pack position, so nothing jumps.
   async rise(idx, { isNew = false, fav = false, anim = true } = {}) {
     const tier = TIER[idx];
-    $('reveal').innerHTML = `<div class="flipcard t${tier}${anim ? ' rise' : ' instant'}"><div class="cback"><span>♪</span></div><div class="cfront">${cardHTML(idx, { isNew, fav })}</div></div>${songsHTML(idx)}`;
+    $('reveal').innerHTML = `<div class="flipcard t${tier}${anim ? '' : ' instant'}"><div class="cback"><span>♪</span></div><div class="cfront">${cardHTML(idx, { isNew, fav })}</div></div>${songsHTML(idx)}`;
     const fc = $('reveal').firstElementChild;
-    if (anim) { Sound.play('rise'); await wait(460); }
-    fc.classList.remove('rise'); // otherwise it would replay when the charged hum is removed
+    if (anim) {
+      const p = $('bag').getBoundingClientRect(), c = fc.getBoundingClientRect();
+      const dx = p.left + p.width / 2 - (c.left + c.width / 2), dy = p.top + p.height / 2 - (c.top + c.height / 2);
+      const small = p.width * 0.8 / c.width; // card starts a bit narrower than the pack
+      const D = 900;
+      Sound.play('rise');
+      const a = fc.animate([
+        { transform: `translate(${dx}px, ${dy + p.height * 0.12}px) scale(${small})`, opacity: 0, offset: 0 },
+        { transform: `translate(${dx}px, ${dy - p.height * 0.52}px) scale(${small})`, opacity: 1, offset: 0.42 },
+        { transform: `translate(${dx * 0.3}px, ${dy * 0.3 - 20}px) scale(${(small + 1) / 2 + 0.06})`, offset: 0.72 },
+        { transform: 'none', opacity: 1, offset: 1 },
+      ], { duration: D, easing: 'cubic-bezier(.33,.66,.25,1)' });
+      setTimeout(() => Sound.play('whoosh'), D * 0.42);
+      await wait(D);
+      if (a.playState === 'running') a.finish(); // a tap fast-forwards to the end pose
+    }
     $('bag-wrap').className = 'bag-wrap gone';
     $('stage').classList.remove('focus');
     return fc;

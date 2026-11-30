@@ -158,13 +158,14 @@ main { max-width: 1100px; margin: 0 auto; padding: 16px; }
 .stage.focus .speed { opacity: 1; animation: speed .8s linear infinite; }
 .stage.focus { background: #000; }
 @keyframes speed { to { transform: rotate(7deg); } }
-.rays { position: absolute; left: 50%; top: 42%; width: 190vmax; height: 190vmax; transform: translate(-50%, -50%); pointer-events: none; opacity: 0; transition: opacity .6s var(--ease);
+.rays { position: absolute; left: 50%; top: 45%; width: 190vmax; height: 190vmax; transform: translate(-50%, -50%); pointer-events: none; opacity: 0; transition: opacity .6s var(--ease);
   background: repeating-conic-gradient(from 0deg, color-mix(in srgb, var(--g, #fff) 30%, transparent) 0 5deg, transparent 5deg 15deg);
   -webkit-mask: radial-gradient(circle, #000 0, #0008 18%, transparent 42%); mask: radial-gradient(circle, #000 0, #0008 18%, transparent 42%); }
 .rays.on { opacity: 1; animation: spin 24s linear infinite; }
 .rays.rainbow { background: repeating-conic-gradient(from 0deg, #ff8fbf66 0 5deg, transparent 5deg 15deg, #8fc6ff66 15deg 20deg, transparent 20deg 30deg, #ffe27a66 30deg 35deg, transparent 35deg 45deg); }
 
-.bag-wrap { position: relative; display: grid; place-items: center; }
+/* The pack sits out of the flow at the centre, so the card appearing in .reveal never pushes it around. */
+.bag-wrap { position: absolute; left: 50%; top: 45%; transform: translate(-50%, -50%); display: grid; place-items: center; z-index: 1; }
 .bag-wrap.gone { display: none; }
 .bag-wrap.enter .pack { animation: packIn .3s var(--spring) both; }
 @keyframes packIn { from { transform: translateY(40px) scale(.8) rotate(-6deg); opacity: 0; } }
