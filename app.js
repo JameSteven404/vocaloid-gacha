@@ -804,7 +804,7 @@ const STEP = {
     gt.innerHTML = `<small>${esc(t(g.memoriam ? 'inMemoriam' : 'legendArrives'))}</small>
       <b class="gname" aria-label="${esc(nm.join(''))}">${nm.map((ch, k) => `<span style="--i:${k}">${ch === ' ' ? '&nbsp;' : esc(ch)}</span>`).join('')}</b>
       <strong class="orn" aria-hidden="true">◆ ──── ♛ ──── ◆</strong>${g.desc ? `<span class="gdesc">${esc(g.desc)}</span>` : ''}${g.years ? `<em>${esc(g.years)}</em>` : ''}<i>${esc(g.why)}</i>`;
-    gt.className = 'goat-text show ' + (g.memoriam ? 'elegant' : 'hero');
+    gt.className = 'goat-text show ' + (g.memoriam ? 'gt-elegant' : 'gt-hero');
     await wait(g.memoriam ? 4200 : 3400);
     if (!g.memoriam) Sound.play('roll', 0.55);
     gt.className = gt.className.replace('show', 'out');

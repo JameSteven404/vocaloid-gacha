@@ -697,22 +697,22 @@ footer a { color: inherit; }
 .goat-text.show .gname span { animation: gletter .7s cubic-bezier(.2, 1.3, .4, 1) calc(.45s + var(--i) * 55ms) both, gshine 1.2s ease-in-out calc(1.4s + var(--i) * 40ms) both; }
 
 /* GOAT title, two voices: .elegant (in memoriam: quiet Cormorant serif) and .hero (living legend: condensed Anton, skewed, white-to-gold) */
-.goat-text.elegant small { font: italic 500 clamp(20px, 3vw, 26px) "Cormorant Garamond", Georgia, serif; letter-spacing: .08em; text-transform: none; color: #c9b98f; }
-.goat-text.elegant .gname { font: 700 clamp(48px, 10vw, 104px) "Cormorant Garamond", Georgia, serif; letter-spacing: .01em; line-height: .95; filter: drop-shadow(0 0 24px #c9b98f55); }
-.goat-text.elegant .gname span { background: none; color: #f6efe0; -webkit-text-fill-color: #f6efe0; }
-.goat-text.elegant.show .gname span { animation: gfade 1.1s ease-out calc(.4s + var(--i) * 70ms) both; }
+.goat-text.gt-elegant small { font: italic 500 clamp(20px, 3vw, 26px) "Cormorant Garamond", Georgia, serif; letter-spacing: .08em; text-transform: none; color: #c9b98f; }
+.goat-text.gt-elegant .gname { font: 700 clamp(48px, 10vw, 104px) "Cormorant Garamond", Georgia, serif; letter-spacing: .01em; line-height: .95; filter: drop-shadow(0 0 24px #c9b98f55); }
+.goat-text.gt-elegant .gname span { background: none; color: #f6efe0; -webkit-text-fill-color: #f6efe0; }
+.goat-text.gt-elegant.show .gname span { animation: gfade 1.1s ease-out calc(.4s + var(--i) * 70ms) both; }
 @keyframes gfade { from { opacity: 0; transform: translateY(10px); filter: blur(6px); } to { opacity: 1; transform: none; filter: none; } }
-.goat-text.elegant .orn { color: #c9b98f; letter-spacing: .3em; font: 500 16px "Cormorant Garamond", serif; }
-.goat-text.elegant .gdesc { font: 500 clamp(17px, 2.4vw, 22px) "Cormorant Garamond", Georgia, serif; letter-spacing: .06em; text-transform: none; color: #bdb6a6; }
-.goat-text.elegant em { font: 500 clamp(18px, 2.6vw, 22px) "Cormorant Garamond", Georgia, serif; letter-spacing: .3em; color: #c9b98f; }
+.goat-text.gt-elegant .orn { color: #c9b98f; letter-spacing: .3em; font: 500 16px "Cormorant Garamond", serif; }
+.goat-text.gt-elegant .gdesc { font: 500 clamp(17px, 2.4vw, 22px) "Cormorant Garamond", Georgia, serif; letter-spacing: .06em; text-transform: none; color: #bdb6a6; }
+.goat-text.gt-elegant em { font: 500 clamp(18px, 2.6vw, 22px) "Cormorant Garamond", Georgia, serif; letter-spacing: .3em; color: #c9b98f; }
 
-.goat-text.hero small { font: 900 13px "Be Vietnam Pro", sans-serif; letter-spacing: .3em; background: #ffd76a; color: #111; padding: 5px 14px; border-radius: 4px; }
-.goat-text.hero .gname { font: 400 clamp(56px, 13vw, 132px) "Anton", Impact, sans-serif; letter-spacing: .02em; line-height: .95; text-transform: uppercase; transform: skewX(-6deg); }
-.goat-text.hero .gname span { background: linear-gradient(180deg, #fff 0%, #fff 55%, #ffd76a 100%); background-size: 100% 100%; -webkit-background-clip: text; background-clip: text; color: transparent; }
-.goat-text.hero.show .gname span { animation: gpunch .5s cubic-bezier(.2, 1.4, .4, 1) calc(.4s + var(--i) * 45ms) both; }
+.goat-text.gt-hero small { font: 900 13px "Be Vietnam Pro", sans-serif; letter-spacing: .3em; background: #ffd76a; color: #111; padding: 5px 14px; border-radius: 4px; }
+.goat-text.gt-hero .gname { font: 400 clamp(56px, 13vw, 132px) "Anton", Impact, sans-serif; letter-spacing: .02em; line-height: .95; text-transform: uppercase; transform: skewX(-6deg); }
+.goat-text.gt-hero .gname span { background: linear-gradient(180deg, #fff 0%, #fff 55%, #ffd76a 100%); background-size: 100% 100%; -webkit-background-clip: text; background-clip: text; color: transparent; }
+.goat-text.gt-hero.show .gname span { animation: gpunch .5s cubic-bezier(.2, 1.4, .4, 1) calc(.4s + var(--i) * 45ms) both; }
 @keyframes gpunch { from { opacity: 0; transform: translateX(-30px) scale(1.4); } to { opacity: 1; transform: none; } }
-.goat-text.hero .gdesc { font: 800 clamp(13px, 1.8vw, 17px) "Be Vietnam Pro", sans-serif; letter-spacing: .2em; text-transform: uppercase; color: #e9e1cc; }
-.goat-text.hero em { font: 400 clamp(26px, 4vw, 34px) "Anton", Impact, sans-serif; letter-spacing: .12em; color: #ffd76a; }
+.goat-text.gt-hero .gdesc { font: 800 clamp(13px, 1.8vw, 17px) "Be Vietnam Pro", sans-serif; letter-spacing: .2em; text-transform: uppercase; color: #e9e1cc; }
+.goat-text.gt-hero em { font: 400 clamp(26px, 4vw, 34px) "Anton", Impact, sans-serif; letter-spacing: .12em; color: #ffd76a; }
 .slam b.t6 { font-family: "Anton", Impact, sans-serif; font-weight: 400; letter-spacing: .04em; }
 .demo-btns button[aria-pressed=true] { background: #0f0f0f; color: #fff; border-color: #0f0f0f; }
 .demo-head small { font-weight: 500; opacity: .6; }
