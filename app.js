@@ -5,7 +5,8 @@ const SAVE_KEY = `gacha-${THEME_ID}-v1`;
 
 // ── Tiers (index 0..5 = N..LR)
 const TIERS = ['N', 'R', 'SR', 'SSR', 'UR', 'LR'];
-const RATE = [50, 30, 12, 6, 1.5, 0.5];
+// Rare tiers (R..UR) at half the original odds; LR unchanged; N takes the rest.
+const RATE = [74.75, 15, 6, 3, 0.75, 0.5];
 const PT = [2, 4, 10, 20, 50, 150];
 const CHARGE = [450, 600, 1000, 1600, 2400, 3200], PROMO = [0, 0, 1, 2, 3, 4], FREEZE = [0, 0, 0, 180, 260, 360];
 const SLAM = [0, 0, 260, 320, 380, 460], LOCK = [0, 0, 500, 800, 1200, 1600];
