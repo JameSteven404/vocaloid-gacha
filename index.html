@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Vocaloid P Gacha</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;700;900&family=Noto+Sans+JP:wght@500;700;900&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="bg" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>
+
+<header class="top">
+  <h1 class="logo" id="logo"></h1>
+  <nav class="tabs">
+    <button data-view="gacha" data-i18n="nav.gacha" aria-current="page"></button>
+    <button data-view="dex" data-i18n="nav.dex"></button>
+    <button data-view="ach" data-i18n="nav.ach"></button>
+  </nav>
+  <div class="tools">
+    <button class="chip pt" id="pt-chip"><span><b id="pt">0</b>pt</span><small id="goal-text"></small><span class="goal"><i id="goal-bar"></i></span></button>
+    <select id="lang" class="chip" data-i18n-label="lang"></select>
+    <button class="icon-btn" id="snd"></button>
+  </div>
+</header>
+
+<main>
+  <section id="view-gacha" class="view">
+    <div class="hero">
+      <div class="marquee" id="marquee" aria-hidden="true"></div>
+      <button class="pack-btn" id="bag-main" data-i18n-label="pull1"><span class="pack"></span></button>
+    </div>
+    <p class="lead" id="lead"></p>
+    <div class="progress"><span id="have">0</span> / <span id="total">0</span> <span data-i18n="unit"></span> <span class="bar"><i id="have-bar"></i></span></div>
+    <button class="rates" id="fx-btn">
+      <span id="rates"></span><span class="fx"><span data-i18n="fx"></span>: <b id="fx-label"></b></span>
+    </button>
+    <button class="link" id="rules-btn" data-i18n="rulesLink"></button>
+  </section>
+
+  <section id="view-dex" class="view" hidden>
+    <div class="dex-head">
+      <div class="progress"><span id="dex-have"></span> / <span id="dex-total"></span> <span data-i18n="unit"></span> <span class="bar"><i id="dex-bar"></i></span> <span id="dex-pct"></span></div>
+      <div class="dex-tools">
+        <div class="seg" role="group">
+          <button data-show="owned" aria-pressed="true" data-i18n="owned"></button><button data-show="all" aria-pressed="false" data-i18n="all"></button>
+        </div>
+        <select id="dex-sort" class="chip"><option value="rank" data-i18n="sortRank"></option><option value="count" data-i18n="sortCount"></option></select>
+        <label class="chip"><input type="checkbox" id="dex-fav"> <span data-i18n="favOnly"></span></label>
+        <input type="search" id="dex-q" class="chip" data-i18n-ph="search">
+      </div>
+    </div>
+    <div id="dex"></div>
+  </section>
+
+  <section id="view-ach" class="view" hidden>
+    <p class="progress" id="ach-stats"></p>
+    <div id="ach"></div>
+    <div class="danger"><button class="pill" id="reset" data-i18n="reset"></button></div>
+  </section>
+</main>
+
+<div class="dock">
+  <button class="pill main" id="pull1" data-i18n="pull1"></button>
+  <button class="pill" id="pull10"></button>
+  <button class="pill" id="pull-pt" data-i18n="usePt"></button>
+</div>
+
+<div class="sheet" id="sheet" hidden>
+  <div class="sheet-panel" role="dialog" aria-modal="true" aria-labelledby="sheet-h">
+    <h2 id="sheet-h" data-i18n="sheet"></h2>
+    <p class="muted" data-i18n="sheetDesc"></p>
+    <div id="sheet-list"></div>
+    <button class="pill" id="sheet-close" data-i18n="close"></button>
+  </div>
+</div>
+
+<div class="stage" id="stage" hidden>
+  <div class="stage-inner" id="stage-inner">
+    <div class="speed" id="speed"></div>
+    <div class="rays" id="rays"></div>
+    <div class="bag-wrap" id="bag-wrap">
+      <div class="glow" id="glow"></div>
+      <div class="pack" id="bag"></div>
+    </div>
+    <div class="slam" id="slam"></div>
+    <div class="reveal" id="reveal"></div>
+    <div class="ten-sum" id="ten-sum"></div>
+    <div class="stage-actions" id="stage-actions" hidden>
+      <button class="pill main" id="again" data-i18n="again"></button>
+      <button class="pill" id="share" data-i18n="share"></button>
+      <button class="pill" id="close" data-i18n="close"></button>
+    </div>
+    <p class="hint" id="hint" data-i18n="tapSkip"></p>
+  </div>
+  <div class="flash" id="flash"></div>
+  <div class="fx-layer" id="fx-layer"></div>
+</div>
+
+<div class="viewer" id="viewer" hidden></div>
+<div class="toasts" id="toasts" aria-live="polite"></div>
+
+<footer><span data-i18n="footer1"></span><br><span data-i18n="footer2"></span></footer>
+
+<script src="i18n.js"></script>
+<script src="sound.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
