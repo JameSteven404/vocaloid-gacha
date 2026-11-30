@@ -416,7 +416,8 @@ function miniHTML(i, { isNew = false, forceLock, plain = false } = {}) {
     <span class="mart">${picHTML(i, 'micon')}<span class="mb">${TIERS[tier]}</span>
       ${isNew ? '<span class="mnew">NEW</span>' : ''}${!locked && have > 1 && !plain ? `<span class="mcount">×${have}</span>` : ''}
       ${S.fav.includes(id) && !locked && !plain ? '<span class="mfav">♥</span>' : ''}</span>
-    <span class="mn">${locked ? '？？？' : esc(ROWS[i][1])}</span><span class="mno">No.${i + 1}</span></${tag}>`;
+    <span class="mn">${locked ? '？？？' : esc(ROWS[i][1])}</span>
+    <span class="minfo">${ROWS[i][6] != null ? `<b class="msubs">${esc(fmtSubs(ROWS[i][6]))}</b>` : ''}<span class="mno">No.${i + 1}</span></span></${tag}>`;
 }
 
 // Pointer tilt, eased toward the target each frame so it never jitters.
@@ -832,18 +833,22 @@ async function showTen(cards, { preview = false } = {}) {
     if (!flipAll) await wait(c.tier >= 3 ? 520 : c.tier === 2 ? 340 : 150);
   }
   Sound.volume(1);
-  const total = cards.reduce((a, c) => a + PT[c.tier], 0), best = Math.max(...cards.map(c => c.tier)), newN = cards.filter(c => c.isNew).length;
-  const record = !preview && total > S.best; // previews never touch the save
-  if (record) S.best = total;
+  const pts = cards.reduce((a, c) => a + PT[c.tier], 0), best = Math.max(...cards.map(c => c.tier)), newN = cards.filter(c => c.isNew).length;
+  const subs = cards.reduce((a, c) => a + (ROWS[c.idx][6] || 0), 0);
+  // Personal best = highest total subscribers in one 10-pull (like the original); previews never touch the save.
+  const record = !preview && subs > (S.bestSubs || 0);
+  if (record) S.bestSubs = subs;
   $('stage').style.setProperty('--best', GLOW[best]);
   $('stage').classList.add('tenbg');
-  $('ten-sum').innerHTML = `<span>${esc(t('newCount'))} <b>${newN}</b></span><span>${esc(t('gotPt'))} <b id="sum-n">0</b>pt</span>${record ? `<em class="best">${esc(t('best'))}</em>` : ''}`;
+  $('ten-sum').innerHTML = `<div class="sum-total"><small>${esc(t('tenTotal'))}</small><b id="sum-n">0</b>${record ? `<em class="best">${esc(t('best'))}</em>` : ''}</div>
+    <div class="sum-row"><span><i class="mnew">NEW</i> <b>${newN}</b></span><span>+<b>${pts}</b>pt</span>
+    <span>${esc(t('tenBest'))} <b>${fmtSubs(Math.max(subs, S.bestSubs || 0))}</b></span></div>`;
   // Timer, not requestAnimationFrame: rAF pauses in a hidden tab and the pull would never finish.
-  const t0 = performance.now(), D = 900 * SPEED;
+  const t0 = performance.now(), D = 1100 * SPEED;
   await new Promise(res => {
     const iv = setInterval(() => {
-      const p = Math.min(1, (performance.now() - t0) / D);
-      $('sum-n').textContent = Math.round(total * p);
+      const p = Math.min(1, (performance.now() - t0) / D), e = 1 - (1 - p) ** 3;
+      $('sum-n').textContent = fmtSubs(Math.round(subs * e));
       if (Math.random() < 0.4) Sound.play('count', p);
       if (p >= 1) { clearInterval(iv); res(); }
     }, 33);
@@ -1074,9 +1079,11 @@ $('again').onclick = () => { if (last) { Sound.play('tap'); run(last); } };
 $('close').onclick = () => { Sound.play('tap'); closeStage(); };
 $('share').onclick = () => lastCards[0] && share(lastCards[0].idx);
 $('stage-inner').addEventListener('click', e => {
+  // Cards in the 10-pull grid are buttons too, so check them before ignoring other buttons and links.
+  const f = e.target.closest('.flip');
+  if (busy) { if (f || !e.target.closest('button, a')) tapStage(); return; }
+  if (f) { if (f.classList.contains('on')) openViewer(Number(f.querySelector('.mini').dataset.i)); return; }
   if (e.target.closest('button, a')) return;
-  if (busy) return tapStage();
-  const f = e.target.closest('.flip'); if (f) return openViewer(Number(f.querySelector('.mini').dataset.i));
 });
 $('snd').onclick = () => { Sound.toggle(); Sound.play('tap'); renderHeader(); };
 $('fx-btn').onclick = () => { FX = (FX + 1) % 3; try { localStorage.setItem('gacha-fx', FX); } catch {} applyI18n(); Sound.play('tap'); };

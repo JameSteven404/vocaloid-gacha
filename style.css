@@ -567,3 +567,20 @@ body.noscroll .bg i, body.noscroll .mrow, body.noscroll .pack-btn, body.noscroll
 .lite .rays.on { animation: raysFlare 1.4s var(--ease) forwards; }
 
 .rates .pity { font-size: 11px; color: var(--muted); }
+
+/* mini card info row: subscribers + number; 10-pull total */
+.mini .minfo { display: flex; align-items: baseline; justify-content: space-between; gap: 4px; padding: 0 3px 1px; min-width: 0; }
+.mini .msubs { font-size: 11px; font-weight: 900; color: var(--ink, #fff); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-variant-numeric: tabular-nums; text-shadow: 0 1px 2px #0005; }
+.mini.t0 .msubs, .mini.t3 .msubs, .mini.t5 .msubs { text-shadow: none; }
+.mini .minfo .mno { padding: 0; flex-shrink: 0; }
+.mini.locked .msubs { color: #6a6a6a; text-shadow: none; }
+@media (max-width: 560px) { .ten .msubs { font-size: 9px; } .ten .minfo .mno { display: none; } }
+.ten-sum { flex-direction: column; gap: 8px; }
+.sum-total { display: flex; flex-direction: column; align-items: center; gap: 2px; position: relative; }
+.sum-total small { font-size: 12px; letter-spacing: .1em; opacity: .75; }
+.sum-total b { font-size: clamp(34px, 9vw, 48px); font-weight: 900; letter-spacing: -.02em; font-variant-numeric: tabular-nums; text-shadow: 0 0 24px var(--best, #fff); }
+.sum-total .best { position: absolute; right: -12px; top: -6px; transform: translateX(100%) rotate(6deg); font-size: 12px; }
+@media (max-width: 560px) { .sum-total .best { position: static; transform: none; } }
+.sum-row { display: flex; gap: 16px; flex-wrap: wrap; justify-content: center; font-size: 14px; opacity: .9; }
+.sum-row b { font-size: 18px; }
+.sum-row .mnew { position: static; font-style: normal; }
