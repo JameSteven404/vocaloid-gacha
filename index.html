@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Vocaloid P Gacha</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;700;900&family=Chakra+Petch:wght@600;700&family=Noto+Sans+JP:wght@500;700;900&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;700;900&family=Chakra+Petch:wght@600;700&family=Silkscreen:wght@400;700&family=Noto+Sans+JP:wght@500;700;900&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
@@ -27,6 +27,7 @@
 
 <main>
   <section id="view-gacha" class="view">
+    <div class="pack-chips" role="group" data-i18n-label="packs"></div>
     <div class="hero">
       <div class="marquee" id="marquee" aria-hidden="true"></div>
       <button class="pack-btn" id="bag-main" data-i18n-label="pull1"><span class="pack"></span></button>
@@ -41,6 +42,7 @@
 
   <section id="view-dex" class="view" hidden>
     <div class="dex-head">
+      <div class="pack-chips" role="group" data-i18n-label="packs"></div>
       <div class="progress"><span id="dex-have"></span> / <span id="dex-total"></span> <span data-i18n="unit"></span> <span class="bar"><i id="dex-bar"></i></span> <span id="dex-pct"></span></div>
       <div class="dex-tools">
         <div class="seg" role="group">

@@ -93,6 +93,14 @@ Object.assign(STR.vi, {
   'ex.noYoutube': 'Không có kênh YouTube', 'ex.draft': 'Hồ sơ nháp', 'ex.duplicateChannel': 'Trùng kênh', 'ex.channelNotFound': 'Không tìm thấy kênh',
   'ex.hiddenSubscribers': 'Ẩn số người đăng ký', 'ex.belowMinSubscribers': 'Chưa đủ người đăng ký', 'ex.tooFewVideos': 'Quá ít video',
   builtAt: 'Dữ liệu cập nhật ngày {d} · {n} kênh', topSongs: 'Bài nổi bật',
+  topVideo: 'Video nổi bật', views: '{n} lượt xem', packs: 'Chọn pack', packSoon: 'Sắp có', packArm: 'Bấm lần nữa: {n}pt', packUnlocked: 'Đã mở pack {name}!',
+  'el.ytSourceWd': 'Có trên Wikidata với vai trò VTuber, hoặc tìm thấy qua tìm kiếm YouTube bằng {n} cụm từ ở nhiều ngôn ngữ',
+  'el.ytSource': 'Tìm thấy qua tìm kiếm kênh YouTube bằng {n} cụm từ ở nhiều ngôn ngữ',
+  'el.vtuber': 'Là VTuber: có trên Wikidata với vai trò VTuber, hoặc tên, mô tả hay từ khoá của kênh ghi là VTuber',
+  'el.share': 'Đúng chủ đề: ít nhất {p}% trong {n} video gần nhất có "Minecraft" (hoặc tên tiếng địa phương) trong tiêu đề hoặc tag',
+  'el.active': 'Còn hoạt động: có video mới trong {n} tháng qua',
+  'el.featuredVideo': 'Video nổi bật là video nhiều lượt xem nhất trong 50 video gần nhất của kênh',
+  'ex.offTopic': 'Không đúng chủ đề', 'ex.inactive': 'Ngừng hoạt động', 'ex.noUploads': 'Không có video công khai', 'ex.excludedByHand': 'Kênh thương hiệu/chính thức',
 });
 Object.assign(STR.en, {
   rulesLink: 'Pack rules & tiers', rules: 'Rules', rulesIn: 'What a channel needs to be in the pack', rulesTier: 'How tiers are decided',
@@ -111,6 +119,14 @@ Object.assign(STR.en, {
   'ex.noYoutube': 'No YouTube channel', 'ex.draft': 'Draft entry', 'ex.duplicateChannel': 'Duplicate channel', 'ex.channelNotFound': 'Channel not found',
   'ex.hiddenSubscribers': 'Hidden subscriber count', 'ex.belowMinSubscribers': 'Too few subscribers', 'ex.tooFewVideos': 'Too few videos',
   builtAt: 'Data updated {d} · {n} channels', topSongs: 'Top songs',
+  topVideo: 'Top video', views: '{n} views', packs: 'Choose a pack', packSoon: 'Coming soon', packArm: 'Tap again: {n}pt', packUnlocked: 'Unlocked the {name} pack!',
+  'el.ytSourceWd': 'Listed as a VTuber on Wikidata, or found by YouTube channel search with {n} phrases in several languages',
+  'el.ytSource': 'Found by YouTube channel search with {n} phrases in several languages',
+  'el.vtuber': 'Is a VTuber: listed as one on Wikidata, or the channel name, description or keywords say VTuber',
+  'el.share': 'On topic: at least {p}% of the {n} latest uploads have "Minecraft" (or a local name) in the title or tags',
+  'el.active': 'Active: uploaded in the last {n} months',
+  'el.featuredVideo': 'The top video is the most viewed of the channel’s 50 latest uploads',
+  'ex.offTopic': 'Off topic', 'ex.inactive': 'Inactive', 'ex.noUploads': 'No public videos', 'ex.excludedByHand': 'Brand or official channel',
 });
 Object.assign(STR.ja, {
   rulesLink: '収録条件とランクの決め方', rules: 'ルール', rulesIn: 'パックに入る条件', rulesTier: 'ランクの決め方',
@@ -129,6 +145,14 @@ Object.assign(STR.ja, {
   'ex.noYoutube': 'YouTube なし', 'ex.draft': '下書き', 'ex.duplicateChannel': 'チャンネル重複', 'ex.channelNotFound': 'チャンネルが見つからない',
   'ex.hiddenSubscribers': '登録者数非公開', 'ex.belowMinSubscribers': '登録者が足りない', 'ex.tooFewVideos': '動画が少ない',
   builtAt: '{d} 更新・{n} 人', topSongs: '代表曲',
+  topVideo: '人気動画', views: '{n} 回視聴', packs: 'パックを選ぶ', packSoon: '準備中', packArm: 'もう一度押す：{n}pt', packUnlocked: '{name} パックを解放！',
+  'el.ytSourceWd': 'Wikidata で VTuber として登録、または {n} 個の多言語キーワードで YouTube チャンネル検索に出てくる',
+  'el.ytSource': '{n} 個の多言語キーワードで YouTube チャンネル検索に出てくる',
+  'el.vtuber': 'VTuber である：Wikidata に VTuber として登録、またはチャンネル名・説明・キーワードに VTuber とある',
+  'el.share': 'テーマ通り：最新 {n} 本のうち {p}% 以上のタイトルかタグに「Minecraft」（各国語の呼び名を含む）がある',
+  'el.active': '活動中：直近 {n} か月以内に投稿がある',
+  'el.featuredVideo': '人気動画は最新 50 本の中で最も再生された動画',
+  'ex.offTopic': 'テーマ外', 'ex.inactive': '活動休止', 'ex.noUploads': '公開動画なし', 'ex.excludedByHand': '公式・ブランドチャンネル',
 });
 
 let LANG = (() => {

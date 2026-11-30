@@ -1,7 +1,11 @@
-// ── Theme: themes/<id>.json holds the rules, data/<id>.json the built pool (node build.mjs <id>). Pick with ?t=<id>.
-const THEME_ID = (new URLSearchParams(location.search).get('t') || 'vocaloid').replace(/[^\w-]/g, '');
-let THEME = { title: 'Gacha', logo: 'Gacha', short: '', kind: { en: 'channel' } }, META = null;
-const SAVE_KEY = `gacha-${THEME_ID}-v1`;
+// ── Packs: themes/<id>.json holds a pack's rules, data/<id>.json its built pool (node build.mjs <id>).
+// All packs share one save (points, achievements, owned cards keyed by channel/artist id).
+const PACK_IDS = ['vocaloid', 'vtuber', 'minecraft'];
+const SITE = { title: 'Vocaloid P Gacha', logo: 'Vocaloid P <b>Gacha</b>' };
+const START_PACK = (new URLSearchParams(location.search).get('t') || '').replace(/[^\w-]/g, '');
+let THEME = { id: 'vocaloid', title: 'Gacha', short: '', kind: { en: 'channel' } }, META = null;
+const PACKS = {}; // id -> { theme, meta?, rows?, tier?, byTier?, missing? }
+const SAVE_KEY = 'gacha-vocaloid-v1'; // kept from the single-pack version so existing progress carries over
 
 // ── Tiers (index 0..5 = N..LR)
 const TIERS = ['N', 'R', 'SR', 'SSR', 'UR', 'LR'];
@@ -44,20 +48,26 @@ function tierRule(tier) {
 
 function openRules() {
   if (!META) return;
-  const E = META.rules.eligibility, subsMode = META.mode === 'subscribers';
+  const E = META.rules.eligibility, subsMode = META.mode === 'subscribers', ytPack = META.source === 'youtube';
   const pend = subsMode ? '' : ` <em>${esc(t('el.pending'))}</em>`;
-  const items = [
+  const items = (ytPack ? [
+    t(THEME.source?.wikidataClass ? 'el.ytSourceWd' : 'el.ytSource', { n: THEME.source?.search?.queries?.length || 0 }),
+    E.contentShare ? t('el.share', { p: Math.round(E.contentShare.min * 100), n: E.contentShare.sample, kind: t(THEME.kind) }) : t('el.vtuber'),
+    E.dedupeByChannel && t('el.dedupe'),
+    E.activeWithinDays && t('el.active', { n: Math.round(E.activeWithinDays / 30) }),
+    t('el.featuredVideo'),
+  ] : [
     t('el.source', { n: META.scanned.toLocaleString(LANG) }),
     E.excludeDraft && t('el.draft'),
     E.requireYoutube && t('el.youtube'),
     E.dedupeByChannel && t('el.dedupe'),
     E.minSynthSongs && t('el.synth', { n: E.minSynthSongs }),
-  ].filter(Boolean).map(s => `<li>${esc(s)}</li>`).join('') +
+  ]).filter(Boolean).map(s => `<li>${esc(s)}</li>`).join('') +
     `<li class="${subsMode ? '' : 'off'}">${esc(t('el.subs', { n: E.minSubscribers.toLocaleString(LANG) }))}${pend}</li>` +
     `<li class="${subsMode ? '' : 'off'}">${esc(t('el.videos', { n: E.minVideos }))}${pend}</li>`;
   const ex = Object.entries(META.excluded).map(([k, v]) => `<li>${esc(t('ex.' + k))}: <b>${v.toLocaleString(LANG)}</b></li>`).join('');
   $('viewer').innerHTML = `<div class="viewer-in rules" role="dialog" aria-modal="true" aria-labelledby="rules-h">
-    <h2 id="rules-h">${esc(t('rules'))}</h2>
+    <h2 id="rules-h">${esc(t('rules'))} · ${esc(THEME.short)}</h2>
     <h3>${esc(t('rulesIn'))}</h3><ul>${items}</ul>
     <h3>${esc(t('rulesTier'))}</h3><p class="muted">${esc(t(subsMode ? 'modeSubs' : 'modeRank'))}</p>
     <table><tbody>${[5, 4, 3, 2, 1, 0].map(tier => `<tr class="t${tier}"><td><span class="mb">${TIERS[tier]}</span></td>
@@ -71,7 +81,7 @@ function openRules() {
 }
 
 // ── Save
-const blank = () => ({ pt: 0, pulls: 0, owned: {}, ten: false, ach: {}, fav: [], best: 0,
+const blank = () => ({ pt: 0, pulls: 0, owned: {}, ten: false, ach: {}, fav: [], best: 0, packs: ['vocaloid'], pack: 'vocaloid',
   st: { nRun: 0, dry: 0, hiRun: 0, prevTier: -1, prevId: -1, lastDay: '', days: 0, views: 0, skips: 0, newPulls: 0, shares: 0 } });
 let S = blank();
 try { const s = JSON.parse(localStorage.getItem(SAVE_KEY)); if (s) S = { ...blank(), ...s, st: { ...blank().st, ...s.st } }; } catch {}
@@ -79,7 +89,8 @@ const save = () => { try { localStorage.setItem(SAVE_KEY, JSON.stringify(S)); } 
 let FX = 0;
 try { FX = Number(localStorage.getItem('gacha-fx')) || 0; } catch {}
 
-const haveCount = () => ROWS.reduce((a, r) => a + (S.owned[r[0]] ? 1 : 0), 0);
+const haveCount = () => ROWS.reduce((a, r) => a + (S.owned[r[0]] ? 1 : 0), 0); // in the current pack
+const haveTotal = () => PACK_IDS.reduce((a, id) => a + (PACKS[id]?.rows || []).reduce((b, r) => b + (S.owned[r[0]] ? 1 : 0), 0), 0);
 const ownsAll = t => BY_TIER[t].every(i => S.owned[ID(i)]);
 
 // ── Achievements. test(ctx): ctx.cards = cards from this action, ctx.ten = was a 10-pull.
@@ -92,8 +103,9 @@ const ACH = [
   ...[[10, 'S', L3('Nhà sưu tầm tập sự', 'Apprentice collector', '見習いコレクター')], [50, 'M', L3('Kho thẻ', 'Card binder', 'カードホルダー')],
     [100, 'M', L3('Trăm người', 'A hundred strong', '百人力')], [500, 'L', L3('Mạng lưới khủng', 'Networker', '人脈おばけ')],
     [1000, 'XL', L3('Biết quá nhiều', 'Knows too many', '知りすぎた人')]].map(([n, r, name]) => ({ id: 'have' + n, r, name,
-    desc: L3(`Sưu tầm ${n} kênh`, `Collect ${n} channels`, `${n} 人集める`), test: () => haveCount() >= n })),
-  { id: 'haveAll', r: 'LEG', name: L3('Toàn tập', 'Full set', '全員集合'), desc: L3('Sưu tầm đủ mọi kênh', 'Collect every channel', '全員集める'), test: () => haveCount() === ROWS.length },
+    desc: L3(`Sưu tầm ${n} kênh`, `Collect ${n} channels`, `${n} 人集める`), test: () => haveTotal() >= n })),
+  { id: 'haveAll', r: 'LEG', name: L3('Toàn tập', 'Full set', '全員集合'), desc: L3('Sưu tầm đủ mọi kênh của một pack', 'Complete every channel in a pack', '1つのパックをコンプする'), test: () => ROWS.length > 0 && haveCount() === ROWS.length },
+  { id: 'packs', r: 'M', name: L3('Nhà thám hiểm', 'Explorer', '開拓者'), desc: L3('Mở khoá mọi pack', 'Unlock every pack', '全パックを解放'), test: () => PACK_IDS.every(id => S.packs.includes(id) || PACKS[id]?.missing) },
   ...[[2, 'S', L3('Lấp lánh', 'Sparkly', 'キラキラ')], [3, 'M', L3('Cú sốc vàng', 'Golden shock', '金の衝撃')],
     [4, 'L', L3('Cú sốc đỏ', 'Crimson shock', '紅の衝撃')], [5, 'XL', L3('Gặp huyền thoại', 'Legend encounter', '伝説との遭遇')]].map(([tier, r, name]) => ({
     id: 'first' + TIERS[tier], r, name, desc: L3(`Lần đầu rút được ${TIERS[tier]}`, `Pull your first ${TIERS[tier]}`, `初めて ${TIERS[tier]} を引く`),
@@ -198,6 +210,50 @@ function renderHeader() {
   $('snd').innerHTML = speakerSVG(Sound.on);
   $('snd').setAttribute('aria-label', t(Sound.on ? 'soundOn' : 'soundOff'));
   $('snd').title = t(Sound.on ? 'soundOn' : 'soundOff');
+  renderPacks();
+}
+
+// ── Pack chips (gacha + collection). Locked packs cost points: first tap arms, a deliberate second tap buys.
+let armedPack = null;
+function renderPacks() {
+  const html = PACK_IDS.filter(id => PACKS[id]).map(id => {
+    const p = PACKS[id], open = S.packs.includes(id), cost = p.theme.unlockCost || 0;
+    const have = p.rows ? p.rows.reduce((a, r) => a + (S.owned[r[0]] ? 1 : 0), 0) : 0;
+    const sub = p.missing ? t('packSoon') : open ? `${have}/${p.rows?.length ?? '…'}` : armedPack?.id === id ? t('packArm', { n: cost }) : `🔒 ${cost}pt`;
+    return `<button class="pack-chip p-${id}${open ? '' : ' locked'}${armedPack?.id === id ? ' armed' : ''}" data-pack="${id}" aria-pressed="${THEME.id === id}" ${p.missing ? 'disabled' : ''}>
+      <b>${esc(p.theme.short)}</b><small>${esc(sub)}</small></button>`;
+  }).join('');
+  document.querySelectorAll('.pack-chips').forEach(el => { el.innerHTML = html; });
+}
+document.addEventListener('click', e => {
+  const b = e.target.closest('.pack-chip'); if (!b || b.disabled) return;
+  const id = b.dataset.pack, p = PACKS[id], cost = p.theme.unlockCost || 0;
+  Sound.play('tap');
+  if (S.packs.includes(id)) { if (THEME.id !== id) switchPack(id); return; }
+  if (!(armedPack?.id === id && performance.now() - armedPack.at > 400)) {
+    armedPack = { id, at: performance.now() };
+    setTimeout(() => { if (armedPack?.id === id) { armedPack = null; renderPacks(); } }, 5000);
+    return renderPacks();
+  }
+  armedPack = null;
+  if (S.pt < cost) { renderPacks(); return toast(t('notEnough', { n: cost - S.pt })); }
+  S.pt -= cost; S.packs.push(id); save();
+  Sound.play('unlock');
+  toast(t('packUnlocked', { name: p.theme.short }));
+  switchPack(id);
+  checkAch();
+});
+function usePack(id) {
+  const p = PACKS[id];
+  THEME = p.theme; META = p.meta; ROWS = p.rows; TIER = p.tier; BY_TIER = p.byTier; INDEX = p.index;
+}
+function switchPack(id) {
+  if (!PACKS[id]?.rows || busy) return;
+  S.pack = id; save();
+  usePack(id);
+  dexMore = {};
+  applyI18n();
+  renderMarquee();
 }
 const speakerSVG = on => `<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
   <path d="M4 9h4l5-4v14l-5-4H4z" fill="currentColor"/>${on ? '<path d="M16 9a4 4 0 0 1 0 6M18.5 6.5a8 8 0 0 1 0 11"/>' : '<path d="M17 9l5 6M22 9l-5 6"/>'}</svg>`;
@@ -207,10 +263,10 @@ function applyI18n() {
   document.querySelectorAll('[data-i18n]').forEach(el => { el.innerHTML = t(el.dataset.i18n); });
   document.querySelectorAll('[data-i18n-ph]').forEach(el => { el.placeholder = t(el.dataset.i18nPh); });
   document.querySelectorAll('[data-i18n-label]').forEach(el => el.setAttribute('aria-label', t(el.dataset.i18nLabel)));
-  document.title = THEME.title;
-  $('logo').innerHTML = THEME.logo;
+  document.title = SITE.title;
+  $('logo').innerHTML = SITE.logo;
   $('lead').innerHTML = t('lead', { kind: esc(t(THEME.kind)) });
-  document.querySelectorAll('.pack').forEach(el => { el.innerHTML = packHTML(); });
+  document.querySelectorAll('.pack').forEach(el => { el.dataset.pack = THEME.id; el.innerHTML = packHTML(THEME.id); });
   $('rates').textContent = `${t('rates')} ` + TIERS.map((x, i) => `${x} ${RATE[i]}%`).reverse().join(' / ');
   $('fx-label').textContent = t(['fx.all', 'fx.sr', 'fx.skip'][FX]);
   renderHeader();
@@ -258,10 +314,11 @@ function cardHTML(i, { isNew = false, fav = false } = {}) {
 function songsHTML(i) {
   const songs = ROWS[i][9] || [];
   if (!songs.length) return '';
-  return `<section class="songs" aria-label="${esc(t('topSongs'))}"><h4>♪ ${esc(t('topSongs'))}</h4>${songs.map(([name, jp, url, thumb, year], k) =>
+  const label = t(THEME.featured === 'video' ? 'topVideo' : 'topSongs');
+  return `<section class="songs" aria-label="${esc(label)}"><h4>${THEME.featured === 'video' ? '▶' : '♪'} ${esc(label)}</h4>${songs.map(([name, jp, url, thumb, year, views], k) =>
     `<a class="song" href="${esc(url)}" target="_blank" rel="noopener" style="--k:${k}">
       <span class="sthumb">${thumb ? `<img src="${esc(thumb.replace(/\/default\.jpg$/, '/mqdefault.jpg'))}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()">` : ''}<i>▶</i></span>
-      <span class="sinfo"><b>${esc(name)}</b><small>${esc([jp, year].filter(Boolean).join(' · '))}</small></span></a>`).join('')}</section>`;
+      <span class="sinfo"><b>${esc(name)}</b><small>${esc([jp, views != null ? t('views', { n: fmtSubs(views) }) : '', year].filter(Boolean).join(' · '))}</small></span></a>`).join('')}</section>`;
 }
 
 // Pack art in the look of a vocal-synth editor: piano keys, a piano roll with note blocks and a playhead,
@@ -272,7 +329,37 @@ const PACK_WAVE = (() => {
   return d;
 })();
 const PACK_NOTES = [[4, 14, 18, 0], [24, 30, 12, 0], [38, 22, 22, 1], [62, 38, 10, 0], [74, 26, 20, 0], [8, 54, 26, 1], [36, 62, 14, 0], [52, 50, 24, 0], [78, 66, 16, 1], [18, 80, 20, 0], [44, 86, 12, 0], [60, 76, 26, 0]];
-function packHTML() {
+// Minecraft-style pack: a grid of pixel blocks (grass on top, dirt then stone, a few diamonds). Generic blocks only.
+const PX_COLS = 12, PX_ROWS = 18;
+const PACK_PIXELS = (() => {
+  let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  const out = [];
+  for (let y = 0; y < PX_ROWS; y++) for (let x = 0; x < PX_COLS; x++) {
+    const r = rnd();
+    out.push(y < 2 ? (r < 0.5 ? 'g1' : r < 0.85 ? 'g2' : 'g3') : y < 3 ? (r < 0.4 ? 'g2' : 'd1') : y < 8 ? (r < 0.45 ? 'd1' : r < 0.8 ? 'd2' : 'd3')
+      : (r < 0.035 ? 'dia' : r < 0.45 ? 's1' : r < 0.8 ? 's2' : 's3'));
+  }
+  return out;
+})();
+const CHAT = ['8888', 'kawaii!', '草', '♡♡♡', 'LOL', 'かわいい', 'gg', 'wwww', 'POG', '❤'];
+function packHTML(id = 'vocaloid') {
+  if (id === 'vtuber') return `<span class="pack-top"><small>OPEN HERE ✂</small></span>
+    <span class="pack-body">
+      <span class="vt-glow" aria-hidden="true"></span>
+      <span class="vt-bar" aria-hidden="true"><b>● LIVE</b><i>◉ 12.4K</i></span>
+      <span class="vt-chat" aria-hidden="true">${CHAT.map((c, k) => `<i style="--k:${k};--x:${k % 2 ? 4 + (k * 7) % 14 : 66 + (k * 5) % 14}%">${esc(c)}</i>`).join('')}</span>
+      <span class="pk-brand kind">${esc(THEME.short)}</span>
+      <span class="pk-logo">GACHA</span>
+      <span class="vt-hearts" aria-hidden="true"><i>♡</i><i>♡</i><i>♡</i></span>
+      <span class="pk-foot"><span>ON AIR</span><span>1 CARD · 6 RARITIES</span></span></span>
+    <span class="pk-sheen"></span><span class="slit"></span><span class="beam"></span>`;
+  if (id === 'minecraft') return `<span class="pack-top"><small>OPEN HERE ✂</small></span>
+    <span class="pack-body">
+      <span class="mc-px" aria-hidden="true">${PACK_PIXELS.map(c => `<i class="${c}"></i>`).join('')}</span>
+      <span class="pk-brand kind">${esc(THEME.short)}</span>
+      <span class="pk-logo">GACHA</span>
+      <span class="pk-foot"><span>1 CARD · 6 RARITIES</span></span></span>
+    <span class="pk-sheen"></span><span class="slit"></span><span class="beam"></span>`;
   return `<span class="pack-top"><small>OPEN HERE ✂</small></span>
     <span class="pack-body">
       <span class="pk-roll" aria-hidden="true">${PACK_NOTES.map(([l, tp, w, m]) => `<i class="${m ? 'm' : ''}" style="left:${l}%;top:${tp}%;width:${w}%"></i>`).join('')}<b class="pk-head"></b></span>
@@ -969,11 +1056,25 @@ $('rules-btn').onclick = openRules;
 // no-cache: revalidate so a rebuilt pool shows up without a hard refresh.
 const getJSON = url => fetch(url, { cache: 'no-cache' }).then(r => { if (!r.ok) throw new Error(`${url} ${r.status}`); return r.json(); });
 applyI18n();
-getJSON(`themes/${THEME_ID}.json`).then(th => { THEME = th; applyI18n(); return getJSON(th.data); }).then(({ meta, rows }) => {
-  META = meta; ROWS = rows;
-  TIER = rows.map(r => r[8]);
-  rows.forEach((r, i) => { BY_TIER[TIER[i]].push(i); INDEX[r[0]] = i; });
-  console.assert(BY_TIER.every(b => b.length), 'every tier needs at least one card');
+// Load every pack's rules and data. A pack whose data is not built yet shows as "coming soon".
+async function loadPack(id) {
+  const theme = await getJSON(`themes/${id}.json`);
+  PACKS[id] = { theme };
+  try {
+    const { meta, rows } = await getJSON(theme.data);
+    const tier = rows.map(r => r[8]), byTier = [[], [], [], [], [], []], index = {};
+    rows.forEach((r, i) => { byTier[tier[i]].push(i); index[r[0]] = i; });
+    console.assert(byTier.every(b => b.length), `pack ${id}: every tier needs at least one card`);
+    Object.assign(PACKS[id], { meta, rows, tier, byTier, index });
+  } catch { PACKS[id].missing = true; }
+}
+applyI18n();
+loadPack('vocaloid').then(async () => {
+  if (PACKS.vocaloid.missing) throw new Error('data/vocaloid.json');
+  await Promise.all(PACK_IDS.filter(id => id !== 'vocaloid').map(id => loadPack(id).catch(() => {})));
+  S.packs = S.packs.filter(id => PACKS[id]);
+  const ok = id => S.packs.includes(id) && PACKS[id]?.rows;
+  usePack(ok(START_PACK) ? START_PACK : ok(S.pack) ? S.pack : 'vocaloid');
   applyI18n();
   renderMarquee();
   checkAch();
