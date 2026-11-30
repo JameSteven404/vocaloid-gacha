@@ -10,7 +10,10 @@ const SAVE_KEY = 'gacha-vocaloid-v1'; // kept from the single-pack version so ex
 // ── Tiers (index 0..5 = N..LR)
 const TIERS = ['N', 'R', 'SR', 'SSR', 'UR', 'LR'];
 // Rare tiers (R..UR) at half the original odds; LR 0.1%; N takes the rest.
-const RATE = [75.15, 15, 6, 3, 0.75, 0.1];
+// Base odds rise step by step from LR down; N takes the rest. Pity on top:
+// LR +LR_STEP per pull without LR (guaranteed at pull LR_HARD), SSR+ guaranteed on the SSR_PITY-th pull without one.
+const RATE = [75.24, 18, 5, 1.5, 0.25, 0.01];
+const LR_STEP = 0.00005, LR_HARD = 3000, SSR_PITY = 60;
 const PT = [2, 4, 10, 20, 50, 150];
 const CHARGE = [450, 600, 1000, 1600, 2400, 3200], PROMO = [0, 0, 1, 2, 3, 4], FREEZE = [0, 0, 0, 180, 260, 360];
 const SLAM = [0, 0, 260, 320, 380, 460], LOCK = [0, 0, 500, 800, 1200, 1600];
@@ -79,6 +82,7 @@ function openRules() {
     <table><tbody>${[5, 4, 3, 2, 1, 0].map(tier => `<tr class="t${tier}"><td><span class="mb">${TIERS[tier]}</span></td>
       <td>${esc(tierRule(tier))}</td><td>${BY_TIER[tier].length.toLocaleString(LANG)} ${esc(t('unit'))}</td><td>${RATE[tier]}%</td><td>+${PT[tier]}pt</td></tr>`).join('')}</tbody></table>
     <p class="muted">${esc(t('rulesPick'))}</p>
+    <h3>${esc(t('rulesPity'))}</h3><ul><li>${esc(t('pitySSR', { n: SSR_PITY }))}</li><li>${esc(t('pityLR', { base: fmtRate(RATE[5]), step: fmtRate(LR_STEP), k1000: fmtRate(RATE[5] + LR_STEP * 1000), hard: LR_HARD.toLocaleString(LANG) }))}</li><li>${esc(t('pityNow', { lr: fmtRate(rates()[5]), k: (S.st.sinceLR || 0).toLocaleString(LANG), n: SSR_PITY - (S.st.dry || 0) % SSR_PITY }))}</li></ul>
     <h3>${esc(t('rulesOut'))}</h3><ul>${ex}</ul>
     <p class="muted">${esc(t('builtAt', { d: new Date(META.builtAt).toLocaleDateString(LANG), n: META.total.toLocaleString(LANG) }))}</p>
     <button class="pill" data-close>${esc(t('close'))}</button></div>`;
@@ -119,7 +123,8 @@ const ACH = [
   { id: 'allUR', r: 'XL', name: L3('Đủ bộ UR', 'All UR', 'UR コンプ'), desc: L3('Có đủ mọi thẻ UR', 'Own every UR', 'UR を全員集める'), test: () => ownsAll(4) },
   { id: 'allLR', r: 'XL', name: L3('Đủ bộ LR', 'All LR', 'LR コンプ'), desc: L3('Có đủ mọi thẻ LR', 'Own every LR', 'LR を全員集める'), test: () => ownsAll(5) },
   { id: 'nRun', r: 'M', name: L3('Radar xui xẻo', 'Bad luck radar', '物欲センサー'), desc: L3('Ra N 10 lần liên tiếp', '10 N cards in a row', 'N が 10 回連続'), test: () => S.st.nRun >= 10 },
-  { id: 'dry', r: 'L', name: L3('Địa ngục', 'Hell', '地獄'), desc: L3('80 lần liền không ra SSR trở lên', '80 pulls without SSR+', '80 回 SSR 以上なし'), test: () => S.st.dry >= 80 },
+  { id: 'dry', r: 'L', name: L3('Địa ngục', 'Hell', '地獄'), desc: L3(`Kích hoạt bảo hiểm SSR (${SSR_PITY} lượt chưa ra SSR+)`, `Trigger the SSR pity (${SSR_PITY} pulls without SSR+)`, `SSR 天井に到達（${SSR_PITY} 回 SSR 以上なし）`), test: () => (S.st.pitySSR || 0) >= 1 },
+  { id: 'pityLR', r: 'XL', hidden: true, name: L3('Kiên trì', 'Persistence', '執念'), desc: L3(`Nhận LR nhờ bảo hiểm (${LR_HARD} lượt)`, `Get an LR from the ${LR_HARD}-pull pity`, `${LR_HARD} 回の天井で LR`), test: () => (S.st.pityLR || 0) >= 1 },
   { id: 'upset', r: 'L', name: L3('Lội ngược dòng', 'Upset', '下剋上'), desc: L3('Ra N rồi lần sau ra UR trở lên', 'An N followed by UR+', 'N の次に UR 以上'), test: () => S.st.upset },
   { id: 'fever', r: 'L', name: L3('Fever', 'Fever mode', 'フィーバー'), desc: L3('SSR trở lên 3 lần liên tiếp', 'SSR+ three times in a row', 'SSR 以上が 3 連続'), test: () => S.st.hiRun >= 3 },
   { id: 'deja', r: 'XL', hidden: true, name: L3('Déjà vu', 'Déjà vu', 'デジャヴ'), desc: L3('Cùng một kênh 2 lần liền', 'Same channel twice in a row', '同じ人が 2 回連続'), test: () => S.st.deja },
@@ -174,12 +179,29 @@ function flushToasts() {
 }
 
 // ── Drawing
+// Current odds: LR climbs by LR_STEP for every pull since the last LR (N gives up the difference).
+function rates() {
+  const r = [...RATE];
+  r[5] = Math.min(100, RATE[5] + LR_STEP * (S.st.sinceLR || 0));
+  r[0] = 100 - r.slice(1).reduce((a, b) => a + b, 0);
+  return r;
+}
+const fmtRate = x => `${+x.toFixed(x < 0.1 ? 4 : 2)}%`;
+let lastPity = null; // 'lr' | 'ssr' | null, set by the last draw()
 function draw({ min = 0, onlyNew = false, exclude } = {}) {
-  const pool = [];
-  for (let tier = min; tier < 6; tier++) {
-    const c = BY_TIER[tier].filter(i => !(onlyNew && S.owned[ID(i)]) && !exclude?.has(i));
-    if (c.length) pool.push({ tier, c, w: RATE[tier] });
-  }
+  const w = rates();
+  const forced = (S.st.sinceLR || 0) >= LR_HARD - 1 ? 5 : (S.st.dry || 0) >= SSR_PITY - 1 ? 3 : 0;
+  const build = lo => {
+    const pool = [];
+    for (let tier = lo; tier < 6; tier++) {
+      const c = BY_TIER[tier].filter(i => !(onlyNew && S.owned[ID(i)]) && !exclude?.has(i));
+      if (c.length) pool.push({ tier, c, w: w[tier] });
+    }
+    return pool;
+  };
+  let pool = build(Math.max(min, forced));
+  lastPity = forced > min && pool.length ? (forced === 5 ? 'lr' : 'ssr') : null;
+  if (!pool.length) pool = build(min); // e.g. every LR already owned on a guaranteed-new pull
   if (!pool.length) return null;
   let x = Math.random() * pool.reduce((a, p) => a + p.w, 0);
   const p = pool.find(p => (x -= p.w) < 0) || pool[pool.length - 1];
@@ -193,6 +215,9 @@ function grant(idx) {
   S.pt += PT[tier];
   st.nRun = tier === 0 ? st.nRun + 1 : 0;
   st.dry = tier >= 3 ? 0 : st.dry + 1;
+  st.sinceLR = tier === 5 ? 0 : (st.sinceLR || 0) + 1;
+  if (lastPity === 'ssr') st.pitySSR = (st.pitySSR || 0) + 1;
+  if (lastPity === 'lr') st.pityLR = (st.pityLR || 0) + 1;
   st.hiRun = tier >= 3 ? st.hiRun + 1 : 0;
   st.upset = st.upset || (st.prevTier === 0 && tier >= 4);
   st.deja = st.deja || st.prevId === id;
@@ -217,6 +242,12 @@ function renderHeader() {
   $('snd').setAttribute('aria-label', t(Sound.on ? 'soundOn' : 'soundOff'));
   $('snd').title = t(Sound.on ? 'soundOn' : 'soundOff');
   renderPacks();
+  renderRates();
+}
+function renderRates() {
+  const r = rates();
+  $('rates').textContent = `${t('rates')} ` + TIERS.map((x, i) => `${x} ${fmtRate(r[i])}`).reverse().join(' / ');
+  $('pity').textContent = t('pityLine', { n: SSR_PITY - (S.st.dry || 0) % SSR_PITY, lr: fmtRate(r[5]), k: (S.st.sinceLR || 0).toLocaleString(LANG) });
 }
 
 // ── Pack chips (gacha + collection). Locked packs cost points: first tap arms, a deliberate second tap buys.
@@ -273,7 +304,6 @@ function applyI18n() {
   $('logo').innerHTML = SITE.logo;
   $('lead').innerHTML = t('lead', { kind: esc(t(THEME.kind)) });
   document.querySelectorAll('.pack').forEach(el => { el.dataset.pack = THEME.id; el.innerHTML = packHTML(THEME.id); });
-  $('rates').textContent = `${t('rates')} ` + TIERS.map((x, i) => `${x} ${RATE[i]}%`).reverse().join(' / ');
   $('fx-label').textContent = t(['fx.all', 'fx.sr', 'fx.skip'][FX]);
   renderHeader();
   if (!$('view-dex').hidden) renderDex();

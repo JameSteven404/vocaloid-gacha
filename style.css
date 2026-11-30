@@ -565,3 +565,5 @@ body.noscroll .bg i, body.noscroll .mrow, body.noscroll .pack-btn, body.noscroll
 .lite .top, .lite .dock { backdrop-filter: none; background: #fffffff2; }
 .lite .pk-roll, .lite .vt-chat i, .lite .pk-eq i { animation: none !important; }
 .lite .rays.on { animation: raysFlare 1.4s var(--ease) forwards; }
+
+.rates .pity { font-size: 11px; color: var(--muted); }
