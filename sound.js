@@ -32,6 +32,8 @@ const Sound = (() => {
     for (let i = 0; i < n.length; i++) n[i] = Math.random() * 2 - 1;
   }
 
+  // Hidden tab: stop the audio clock so nothing plays in the background.
+  document.addEventListener('visibilitychange', () => { if (!ctx || !on) return; if (document.hidden) ctx.suspend(); else ctx.resume(); });
   const now = () => ctx.currentTime;
   const route = (node, wet = 1) => {
     node.connect(master);
@@ -88,7 +90,8 @@ const Sound = (() => {
   // Choir-ish: like a pad with vibrato and a slower attack.
   const choir = (notes, t = 0, dur = 1.2, vol = 0.04) => notes.forEach(n => [-8, 0, 8].forEach(d =>
     tone({ type: 'triangle', f: st(n - 12), t, dur, vol, attack: Math.min(0.4, dur * 0.4), lp: 1300, detune: d, vib: 2.5 })));
-  const thump = (t = 0, vol = 0.45, f = 95) => { tone({ f, f2: 40, t, dur: 0.45, vol, wet: 0.2 }); noise({ t, dur: 0.12, vol: vol * 0.15, f: 400, wet: 0.2 }); };
+  // Sub + body + a 4 ms click on top (lowpassed so it gives punch without a sharp edge).
+  const thump = (t = 0, vol = 0.45, f = 95) => { tone({ f, f2: 40, t, dur: 0.45, vol, wet: 0.2 }); noise({ t, dur: 0.12, vol: vol * 0.15, f: 400, wet: 0.2 }); noise({ t, dur: 0.004, vol: vol * 0.35, f: 2500, attack: 0.0005, wet: 0 }); };
   const air = (t = 0, dur = 1.2, vol = 0.03) => noise({ t, dur, vol, type: 'bandpass', f: 2200, f2: 1400, q: 0.6, attack: dur * 0.3 });
   const sparkle = (count, t = 0, spread = 0.9) => { for (let k = 0; k < count; k++) pluck(pn(6 + Math.floor(Math.random() * 5)), t + Math.random() * spread, 0.035, 0.5); };
   const motif = (base, t = 0, gap = 0.07, vol = 0.13, notes = [0, 4, 7, 12]) => notes.forEach((n, k) => pluck(base + n, t + k * gap, vol, 0.9));
