@@ -5,8 +5,8 @@ const SAVE_KEY = `gacha-${THEME_ID}-v1`;
 
 // ── Tiers (index 0..5 = N..LR)
 const TIERS = ['N', 'R', 'SR', 'SSR', 'UR', 'LR'];
-// Rare tiers (R..UR) at half the original odds; LR unchanged; N takes the rest.
-const RATE = [74.75, 15, 6, 3, 0.75, 0.5];
+// Rare tiers (R..UR) at half the original odds; LR 0.1%; N takes the rest.
+const RATE = [75.15, 15, 6, 3, 0.75, 0.1];
 const PT = [2, 4, 10, 20, 50, 150];
 const CHARGE = [450, 600, 1000, 1600, 2400, 3200], PROMO = [0, 0, 1, 2, 3, 4], FREEZE = [0, 0, 0, 180, 260, 360];
 const SLAM = [0, 0, 260, 320, 380, 460], LOCK = [0, 0, 500, 800, 1200, 1600];
@@ -15,7 +15,7 @@ const WOBBLE = [0, 0, 240, 360, 520, 620], CONFETTI = [0, 0, 0, 60, 110, 160];
 const GLOW = ['#ffffff', '#4da3ff', '#b56bff', '#ffc531', '#ff2d4a', '#ff7ab8'];
 const CONF_COLORS = [[], [], [], ['#ffcf40', '#fff1b8', '#e0b23a'], ['#ff2d4a', '#ff8fa3', '#ffcf40'], ['#ff8fbf', '#ffe27a', '#8ff0c2', '#8fc6ff', '#c9a2ff']];
 const REWARD = { S: 10, M: 30, L: 100, XL: 300, LEG: 1000 };
-console.assert(RATE.reduce((a, b) => a + b, 0) === 100, 'rates must sum to 100');
+console.assert(Math.abs(RATE.reduce((a, b) => a + b, 0) - 100) < 1e-9, 'rates must sum to 100');
 
 // Reduced motion only drops screen shake and strobe flash; the reveal itself is the game, so timing stays the same.
 const RM = matchMedia('(prefers-reduced-motion: reduce)').matches, SPEED = 1;
