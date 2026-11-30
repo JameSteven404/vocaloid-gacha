@@ -158,11 +158,17 @@ main { max-width: 1100px; margin: 0 auto; padding: 16px; }
 .stage.focus .speed { opacity: 1; animation: speed .8s linear infinite; }
 .stage.focus { background: #000; }
 @keyframes speed { to { transform: rotate(7deg); } }
-.rays { position: absolute; left: 50%; top: 45%; width: 190vmax; height: 190vmax; transform: translate(-50%, -50%); pointer-events: none; opacity: 0; transition: opacity .6s var(--ease);
-  background: repeating-conic-gradient(from 0deg, color-mix(in srgb, var(--g, #fff) 30%, transparent) 0 5deg, transparent 5deg 15deg);
-  -webkit-mask: radial-gradient(circle, #000 0, #0008 18%, transparent 42%); mask: radial-gradient(circle, #000 0, #0008 18%, transparent 42%); }
-.rays.on { opacity: 1; animation: spin 24s linear infinite; }
-.rays.rainbow { background: repeating-conic-gradient(from 0deg, #ff8fbf66 0 5deg, transparent 5deg 15deg, #8fc6ff66 15deg 20deg, transparent 20deg 30deg, #ffe27a66 30deg 35deg, transparent 35deg 45deg); }
+/* Light rays behind a rare card: soft blurred beams plus a central glow, so they read as light coming from
+   the card. They flare at the flip, then settle to a gentle glow that turns very slowly. */
+.rays { position: absolute; left: 50%; top: 45%; width: 190vmax; height: 190vmax; transform: translate(-50%, -50%); pointer-events: none; opacity: 0;
+  background: radial-gradient(circle, color-mix(in srgb, var(--g, #fff) 55%, transparent) 0, transparent 22%),
+    repeating-conic-gradient(from 0deg, transparent 0deg, color-mix(in srgb, var(--g, #fff) 26%, transparent) 6deg, transparent 12deg, transparent 24deg);
+  filter: blur(6px);
+  -webkit-mask: radial-gradient(circle, #000 0, #0009 14%, transparent 38%); mask: radial-gradient(circle, #000 0, #0009 14%, transparent 38%); }
+.rays.on { animation: raysFlare 1.4s var(--ease) forwards, spin 60s linear infinite; }
+@keyframes raysFlare { 0% { opacity: 0; scale: .6; } 25% { opacity: 1; scale: 1.08; } 100% { opacity: .45; scale: 1; } }
+.rays.rainbow { background: radial-gradient(circle, #ffffff80 0, transparent 22%),
+  repeating-conic-gradient(from 0deg, transparent 0deg, #ff8fbf55 6deg, transparent 12deg, transparent 18deg, #8fc6ff55 24deg, transparent 30deg, transparent 36deg, #ffe27a55 42deg, transparent 48deg); }
 
 /* The pack sits out of the flow at the centre, so the card appearing in .reveal never pushes it around. */
 .bag-wrap { position: absolute; left: 50%; top: 45%; transform: translate(-50%, -50%); display: grid; place-items: center; z-index: 1; }
@@ -181,7 +187,8 @@ main { max-width: 1100px; margin: 0 auto; padding: 16px; }
 .glow { position: absolute; width: 200px; height: 280px; border-radius: 30px; opacity: 0; transition: opacity .4s, box-shadow .3s var(--ease);
   box-shadow: 0 0 60px 20px var(--g, #fff), 0 0 160px 50px color-mix(in srgb, var(--g, #fff) 55%, transparent); }
 .bag-wrap.lit .glow { opacity: calc(.25 + var(--open) * .7); }
-.bag-wrap.rainbow .glow, .bag-wrap.rainbow .slit, .bag-wrap.rainbow .beam { animation: hue 1s linear infinite; }
+.bag-wrap.rainbow .glow, .bag-wrap.rainbow .slit { animation: hue 1s linear infinite; }
+.bag-wrap.rainbow.torn .beam { animation: beam .9s var(--ease) both, hue 1s linear infinite; }
 .bag-wrap.lit .slit { opacity: 1; }
 .slit { top: 40px; left: 10px; right: 10px; height: 3px; border-radius: 3px; background: #fff; transform: scaleX(var(--open)); transition: transform .3s var(--ease), opacity .3s;
   box-shadow: 0 0 10px 3px var(--g, #fff), 0 0 34px 10px var(--g, #fff); }
@@ -190,8 +197,11 @@ main { max-width: 1100px; margin: 0 auto; padding: 16px; }
 .bag-wrap.torn .pack-top { animation: tearOff .42s cubic-bezier(.3, .6, .3, 1) forwards; }
 @keyframes tearOff { 30% { transform: translate(14px, -10px) rotate(6deg); } to { transform: translate(120px, -170px) rotate(38deg); opacity: 0; } }
 .bag-wrap.torn .beam { opacity: 1; left: 50%; bottom: calc(100% - 42px); width: 150px; height: 70vh; transform: translateX(-50%); transform-origin: bottom;
-  background: linear-gradient(to top, var(--g, #fff), color-mix(in srgb, var(--g, #fff) 40%, transparent) 30%, transparent); filter: blur(6px); animation: beam .5s var(--ease) both; }
-@keyframes beam { from { transform: translateX(-50%) scaleY(0) scaleX(.4); opacity: 0; } 30% { opacity: 1; } to { opacity: .55; } }
+  background: linear-gradient(to top, var(--g, #fff), color-mix(in srgb, var(--g, #fff) 40%, transparent) 30%, transparent); filter: blur(6px); animation: beam .9s var(--ease) both; }
+@keyframes beam { from { transform: translateX(-50%) scaleY(0) scaleX(.4); opacity: 0; } 30% { opacity: 1; } 60% { opacity: .7; } to { opacity: 0; } }
+/* Once torn, the pack's glow and tear-line light fade with it; nothing is left standing behind the rising card. */
+.bag-wrap.torn .glow { opacity: 0 !important; transition: opacity .35s .1s; }
+.bag-wrap.torn .slit { opacity: 0 !important; transition: opacity .2s; }
 .bag-wrap.torn .pack-body { animation: packDrop .5s .25s ease-in forwards; }
 @keyframes packDrop { to { transform: translateY(160px); opacity: 0; } }
 .ring { position: absolute; width: 230px; height: 230px; border-radius: 50%; border: 3px solid; pointer-events: none; filter: blur(.5px); }
