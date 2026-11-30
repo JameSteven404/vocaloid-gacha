@@ -13,9 +13,9 @@ const theme = JSON.parse(readFileSync(new URL(`themes/${themeId}.json`, import.m
 const { source, eligibility: E, tiers } = theme;
 // The key comes from the environment or a local, git-ignored .env file (YT_API_KEY=...).
 const envFile = new URL('.env', import.meta.url);
-if (!process.env.YT_API_KEY && existsSync(envFile)) {
-  const m = readFileSync(envFile, 'utf8').match(/^\s*YT_API_KEY\s*=\s*["']?([^"'\s]+)["']?/m); // quotes optional
-  if (m) process.env.YT_API_KEY = m[1];
+if (existsSync(envFile)) for (const name of ['YT_API_KEY', 'HOLODEX_API_KEY']) {
+  const m = readFileSync(envFile, 'utf8').match(new RegExp(String.raw`^\s*${name}\s*=\s*["']?([^"'\s]+)["']?`, 'm')); // quotes optional
+  if (m && !process.env[name]) process.env[name] = m[1];
 }
 const KEY = process.env.YT_API_KEY;
 const excluded = {};
@@ -83,16 +83,23 @@ if (process.argv.includes('--songs')) {
 if (source.type === 'youtube') {
   if (!KEY) throw new Error('This pack needs YT_API_KEY (environment or .env)');
   mkdirSync(new URL('cache/', import.meta.url), { recursive: true });
-  let units = 0;
+  let units = 0, quotaOut = false;
+  // When the daily quota runs out we stop calling the API but keep going with what is cached; channels that could
+  // not be checked are counted as "pending" (not rejected) and are picked up by the next day's run.
   async function yt(path, params, cost = 1) {
     const qs = new URLSearchParams(params).toString();
     const file = new URL(`cache/${createHash('sha1').update(path + '?' + qs).digest('hex')}.json`, import.meta.url);
     if (existsSync(file)) return JSON.parse(readFileSync(file, 'utf8'));
+    if (quotaOut) return { quotaOut: true, items: [] };
     let res;
     for (let tries = 0; tries < 3; tries++) {
       res = await fetch(`https://www.googleapis.com/youtube/v3/${path}?${qs}&key=${KEY}`);
       if (res.ok || res.status === 404 || res.status === 400) break;
-      if (res.status === 403) throw new Error(`YouTube 403 (quota or key): ${(await res.text()).slice(0, 300)}`);
+      if (res.status === 403) {
+        const body = await res.text();
+        if (/quota/i.test(body)) { quotaOut = true; console.log('\n⚠ daily quota used up; continuing with cached data only'); return { quotaOut: true, items: [] }; }
+        throw new Error(`YouTube 403 (key or permission): ${body.slice(0, 300)}`);
+      }
       await new Promise(r => setTimeout(r, 1500 * (tries + 1)));
     }
     units += cost;
@@ -122,6 +129,23 @@ if (source.type === 'youtube') {
     console.log(`wikidata people/organisations needing the keyword check: ${people}`);
     console.log(`wikidata: ${cands.size}`);
   }
+  // a2) Holodex, the largest VTuber database (free key in .env as HOLODEX_API_KEY). Costs no YouTube quota.
+  if (source.holodex) {
+    const HK = process.env.HOLODEX_API_KEY;
+    if (!HK) console.log('holodex: skipped (no HOLODEX_API_KEY in .env)');
+    else {
+      let n = 0;
+      for (let offset = 0; offset < 50000; offset += 50) {
+        const r = await fetch(`https://holodex.net/api/v2/channels?type=vtuber&limit=50&offset=${offset}`, { headers: { 'X-APIKEY': HK } });
+        if (!r.ok) { console.log('holodex: stopped at', offset, r.status); break; }
+        const list = await r.json();
+        for (const ch of list) if (/^UC[\w-]{22}$/.test(ch.id) && !cands.has(ch.id)) { cands.set(ch.id, { wikidata: true, label: ch.name !== ch.english_name ? ch.name : '' }); n++; }
+        if (list.length < 50) break;
+        await new Promise(res => setTimeout(res, 250));
+      }
+      console.log(`holodex: ${n} new`);
+    }
+  }
   // b) YouTube channel search in several languages (100 units per page).
   for (const q of source.search?.queries || []) {
     let token = '';
@@ -129,6 +153,7 @@ if (source.type === 'youtube') {
       const r = await yt('search', { part: 'snippet', type: 'channel', q, maxResults: 50, ...(token ? { pageToken: token } : {}) }, 100);
       for (const it of r.items || []) { const id = it.snippet?.channelId || it.id?.channelId; if (id && !cands.has(id)) cands.set(id, { wikidata: false, label: '' }); }
       token = r.nextPageToken;
+      if (r.quotaOut) break;
       if (!token) break;
     }
   }
@@ -141,51 +166,112 @@ if (source.type === 'youtube') {
   console.log(`candidates: ${cands.size}`);
 
   // 2. Channel details, 50 per call: hidden count, minimum subscribers and videos, on-topic keywords.
-  const ids = [...cands.keys()], info = {};
-  for (let i = 0; i < ids.length; i += 50) {
-    const r = await yt('channels', { part: 'snippet,statistics,contentDetails,brandingSettings,status', id: ids.slice(i, i + 50).join(','), maxResults: 50 });
-    for (const c of r.items || []) info[c.id] = c;
+  const info = {};
+  async function fetchChannels(list) {
+    for (let i = 0; i < list.length; i += 50) {
+      const r = await yt('channels', { part: 'snippet,statistics,contentDetails,brandingSettings,status', id: list.slice(i, i + 50).join(','), maxResults: 50 });
+      if (r.quotaOut) list.slice(i, i + 50).forEach(id => { info[id] = 'pending'; });
+      for (const c of r.items || []) info[c.id] = c;
+    }
   }
   const kw = (E.keywords || []).map(k => k.toLowerCase());
   const namePat = E.excludeNamePatterns?.length ? new RegExp(E.excludeNamePatterns.map(p => p.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|'), 'i') : null;
-  const pre = [];
-  for (const id of ids) {
+  function channelCheck(id) {
     const c = info[id];
-    if (!c) { drop('channelNotFound'); continue; }
-    if ((E.excludeChannelIds || []).includes(id)) { drop('excludedByHand'); continue; }
-    if (E.excludeMadeForKids && c.status?.madeForKids) { drop('madeForKids'); continue; }
-    if (namePat && namePat.test(c.snippet.title)) { drop('agencyOrClips'); continue; }
-    if (E.excludeHiddenSubscribers && c.statistics.hiddenSubscriberCount) { drop('hiddenSubscribers'); continue; }
-    if (Number(c.statistics.subscriberCount) < E.minSubscribers) { drop('belowMinSubscribers'); continue; }
-    if (Number(c.statistics.videoCount) < E.minVideos) { drop('tooFewVideos'); continue; }
+    if (c === 'pending') return 'pending';
+    if (!c) return 'channelNotFound';
+    if ((E.excludeChannelIds || []).includes(id)) return 'excludedByHand';
+    if (E.excludeMadeForKids && c.status?.madeForKids) return 'madeForKids';
+    if (namePat && namePat.test(c.snippet.title)) return 'agencyOrClips';
+    if (E.excludeHiddenSubscribers && c.statistics.hiddenSubscriberCount) return 'hiddenSubscribers';
+    if (Number(c.statistics.subscriberCount) < E.minSubscribers) return 'belowMinSubscribers';
+    if (Number(c.statistics.videoCount) < E.minVideos) return 'tooFewVideos';
     if (kw.length && !cands.get(id).wikidata) {
       const text = [c.snippet.title, c.snippet.description, c.brandingSettings?.channel?.keywords].join(' ').toLowerCase();
-      if (!kw.some(k => text.includes(k))) { drop('offTopic'); continue; }
+      if (!kw.some(k => text.includes(k))) return 'offTopic';
     }
-    pre.push(c);
+    return null;
   }
+  const pre = [];
+  function admit(list) {
+    const added = [];
+    for (const id of list) { const why = channelCheck(id); if (why) drop(why); else { pre.push(info[id]); added.push(info[id]); } }
+    return added;
+  }
+  const ids = [...cands.keys()];
+  await fetchChannels(ids);
+  let added = admit(ids);
   console.log(`after channel checks: ${pre.length}`);
 
-  // 3. Latest 50 uploads (2 units): still active, share of on-topic videos, featured = most viewed of those.
+  // 2b. Snowball: creators feature related channels (SMP partners, group members) on their channel page.
+  // One channelSections call per channel (1 unit) instead of a search page (100 units).
+  for (let round = 1; round <= (source.snowball || 0); round++) {
+    const found = new Set();
+    await eachLimited(added, async c => {
+      const r = await yt('channelSections', { part: 'snippet,contentDetails', channelId: c.id });
+      for (const s of r.items || []) for (const id of s.contentDetails?.channels || []) if (!cands.has(id)) found.add(id);
+    }, `snowball round ${round}: channels read`);
+    const fresh = [...found];
+    fresh.forEach(id => cands.set(id, { wikidata: false, label: '' }));
+    await fetchChannels(fresh);
+    added = admit(fresh);
+    console.log(`snowball round ${round}: ${fresh.length} new channels found, ${added.length} pass the channel checks (total ${pre.length})`);
+    if (!added.length) break;
+  }
+
+  // 3. Recent uploads: still active, share of on-topic videos, featured = most viewed of those.
+  //    uploadsVia "rss": YouTube's public channel feed (latest 15 videos with view counts), free and outside the API
+  //    quota; falls back to the API (2 units: latest 50) when a feed can't be read.
   const terms = (E.contentShare?.terms || []).map(t => t.toLowerCase());
-  const checked = await eachLimited(pre, async c => {
+  const today = new Date().toISOString().slice(0, 10);
+  const unxml = s => s.replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;/g, "'");
+  async function viaRss(channelId) {
+    const file = new URL(`cache/rss-${channelId}-${today}.json`, import.meta.url); // one fetch per channel per day
+    if (existsSync(file)) return JSON.parse(readFileSync(file, 'utf8'));
+    const res = await fetch(`https://www.youtube.com/feeds/videos.xml?channel_id=${channelId}`, { headers: { 'User-Agent': 'gacha-builder/1.0' } });
+    if (!res.ok) return null;
+    const xml = await res.text();
+    const vids = [...xml.matchAll(/<entry>([\s\S]*?)<\/entry>/g)].map(([, e]) => ({
+      id: e.match(/<yt:videoId>([^<]+)/)?.[1],
+      title: unxml(e.match(/<title>([^<]*)/)?.[1] || ''),
+      text: unxml((e.match(/<title>([^<]*)/)?.[1] || '') + ' ' + (e.match(/<media:description>([\s\S]*?)<\/media:description>/)?.[1] || '')),
+      published: e.match(/<published>([^<]+)/)?.[1] || '',
+      views: Number(e.match(/<media:statistics views="(\d+)"/)?.[1] || 0),
+    })).filter(v => v.id).map(v => ({ ...v, thumb: `https://i.ytimg.com/vi/${v.id}/mqdefault.jpg` }));
+    writeFileSync(file, JSON.stringify(vids));
+    return vids;
+  }
+  async function viaApi(c) {
     const up = c.contentDetails?.relatedPlaylists?.uploads;
     const pl = up ? await yt('playlistItems', { part: 'contentDetails', playlistId: up, maxResults: 50 }) : { items: [] };
-    const vids = (pl.items || []).map(x => x.contentDetails.videoId);
-    if (!vids.length) return { c, reason: 'noUploads' };
-    const vr = await yt('videos', { part: 'snippet,statistics', id: vids.join(','), maxResults: 50 });
-    const v = (vr.items || []).sort((a, b) => new Date(b.snippet.publishedAt) - new Date(a.snippet.publishedAt));
+    if (pl.quotaOut) return 'pending';
+    const ids50 = (pl.items || []).map(x => x.contentDetails.videoId);
+    if (!ids50.length) return [];
+    const vr = await yt('videos', { part: 'snippet,statistics', id: ids50.join(','), maxResults: 50 });
+    if (vr.quotaOut) return 'pending';
+    return (vr.items || []).map(x => ({ id: x.id, title: x.snippet.title, text: x.snippet.title + ' ' + (x.snippet.tags || []).join(' '),
+      published: x.snippet.publishedAt, views: Number(x.statistics.viewCount || 0), thumb: (x.snippet.thumbnails?.medium || x.snippet.thumbnails?.default || {}).url || '' }));
+  }
+  let rssUsed = 0;
+  const checked = await eachLimited(pre, async c => {
+    let v = source.uploadsVia === 'rss' ? await viaRss(c.id).catch(() => null) : null;
+    if (v) rssUsed++; else v = await viaApi(c);
+    if (v === 'pending') return { c, reason: 'pending' };
+    v = v.sort((a, b) => new Date(b.published) - new Date(a.published));
     if (!v.length) return { c, reason: 'noUploads' };
-    if (E.activeWithinDays && Date.now() - new Date(v[0].snippet.publishedAt) > E.activeWithinDays * 864e5) return { c, reason: 'inactive' };
+    if (E.activeWithinDays && Date.now() - new Date(v[0].published) > E.activeWithinDays * 864e5) return { c, reason: 'inactive' };
     if (terms.length) {
       const sample = v.slice(0, E.contentShare.sample || 30);
-      const hit = sample.filter(x => { const t = (x.snippet.title + ' ' + (x.snippet.tags || []).join(' ')).toLowerCase(); return terms.some(k => t.includes(k)); }).length;
-      if (hit / sample.length < E.contentShare.min) return { c, reason: 'offTopic' };
+      const hit = sample.filter(x => terms.some(k => x.text.toLowerCase().includes(k))).length;
+      // Second path: the channel calls itself a Minecraft channel and still makes some (Shorts rarely say "Minecraft").
+      const self = [c.snippet.title, c.snippet.description, c.brandingSettings?.channel?.keywords].join(' ').toLowerCase();
+      const selfOk = E.contentShare.minIfSelfDescribed != null && terms.some(k => self.includes(k)) && hit / sample.length >= E.contentShare.minIfSelfDescribed;
+      if (hit / sample.length < E.contentShare.min && !selfOk) return { c, reason: 'offTopic' };
     }
-    const top = v.reduce((a, b) => (Number(b.statistics.viewCount || 0) > Number(a.statistics.viewCount || 0) ? b : a));
-    const th = top.snippet.thumbnails || {};
-    return { c, featured: [[top.snippet.title, '', `https://youtu.be/${top.id}`, (th.medium || th.default || {}).url || '', top.snippet.publishedAt.slice(0, 4), Number(top.statistics.viewCount || 0)]] };
+    const top = v.reduce((a, b) => (b.views > a.views ? b : a));
+    return { c, featured: [[top.title, '', `https://youtu.be/${top.id}`, top.thumb, top.published.slice(0, 4), top.views]] };
   }, 'uploads checked');
+  if (source.uploadsVia === 'rss') console.log(`uploads read from RSS: ${rssUsed}/${pre.length}`);
 
   const rowsY = [];
   for (const { c, reason, featured } of checked) {

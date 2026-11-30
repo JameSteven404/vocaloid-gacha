@@ -61,7 +61,7 @@ function openRules() {
     E.excludeNamePatterns?.length && t('el.noAgency'),
     E.dedupeByChannel && t('el.dedupe'),
     E.activeWithinDays && t('el.active', { n: Math.round(E.activeWithinDays / 30) }),
-    t('el.featuredVideo'),
+    t('el.featuredVideo', { n: THEME.source?.uploadsVia === 'rss' ? 15 : 50 }),
   ] : [
     t('el.source', { n: META.scanned.toLocaleString(LANG) }),
     E.excludeDraft && t('el.draft'),

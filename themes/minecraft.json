@@ -32,7 +32,13 @@
         "minecraft tiếng việt",
         "hermitcraft",
         "minecraft smp",
-        "minecraft redstone"
+        "minecraft redstone",
+        "minecraft let's play",
+        "minecraft mods",
+        "minecraft bedwars",
+        "マイクラ実況",
+        "minecraft türkçe",
+        "minecraft polski"
       ],
       "pages": 2
     },
@@ -53,12 +59,32 @@
         "TH",
         "TR",
         "IN",
-        "PH"
+        "PH",
+        "GB",
+        "CA",
+        "AU",
+        "IT",
+        "PL",
+        "NL",
+        "SA",
+        "EG",
+        "AR",
+        "CO",
+        "CL",
+        "PE",
+        "UA",
+        "KZ",
+        "TW",
+        "HK",
+        "MY",
+        "SG"
       ]
-    }
+    },
+    "snowball": 2,
+    "uploadsVia": "rss"
   },
   "eligibility": {
-    "onTopic": "At least 35% of the 30 most recent uploads have Minecraft in the title or tags",
+    "onTopic": "At least 35% of the 15 latest uploads mention Minecraft, or the channel describes itself as Minecraft and at least 2 of the 15 latest uploads do",
     "contentShare": {
       "terms": [
         "minecraft",
@@ -71,7 +97,8 @@
         "minecraft"
       ],
       "min": 0.35,
-      "sample": 30
+      "sample": 15,
+      "minIfSelfDescribed": 0.13
     },
     "dedupeByChannel": true,
     "minSubscribers": 50000,

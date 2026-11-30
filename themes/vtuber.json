@@ -23,10 +23,23 @@
         "vtuber indonesia",
         "vtuber español",
         "vtuber brasil",
-        "虚拟主播"
+        "虚拟主播",
+        "vtuber en",
+        "新人vtuber",
+        "vtuber 歌枠",
+        "indie vtuber",
+        "버츄얼 유튜버",
+        "vtuber philippines",
+        "ホロライブ",
+        "にじさんじ",
+        "ぶいすぽ",
+        "VShojo"
       ],
       "pages": 2
-    }
+    },
+    "snowball": 2,
+    "uploadsVia": "rss",
+    "holodex": true
   },
   "eligibility": {
     "onTopic": "The VTuber persona itself on Wikidata (not a real person or a company), or the channel's name, description or keywords say VTuber",
@@ -51,7 +64,10 @@
     "excludeHiddenSubscribers": true,
     "minVideos": 10,
     "activeWithinDays": 365,
-    "excludeChannelIds": [],
+    "excludeChannelIds": [
+      "UCX7YkU9nEeaoZbkVLVajcMg",
+      "UCiS882YPwZt1NfaM0gR0D9Q"
+    ],
     "excludeMadeForKids": true,
     "excludeNamePatterns": [
       "official",
@@ -66,7 +82,9 @@
       "clips",
       "翻訳",
       "translation",
-      "fan channel"
+      "fan channel",
+      "にじさんじ公式",
+      "hololive official"
     ]
   },
   "tiers": {
