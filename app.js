@@ -1131,6 +1131,12 @@ loadPack('vocaloid').then(async () => {
   applyI18n();
   renderMarquee();
   checkAch();
+  // ?card=<pack>-<number> opens that card's details (shareable link; viewing only, grants nothing).
+  const deep = (new URLSearchParams(location.search).get('card') || '').match(/^([\w]+)-(\d+)$/);
+  if (deep && PACKS[deep[1]]?.rows?.[deep[2] - 1]) {
+    if (THEME.id !== deep[1]) { usePack(deep[1]); applyI18n(); renderMarquee(); }
+    openViewer(Number(deep[2]) - 1);
+  }
 }).catch(e => { $('lead').textContent = t('loadErr') + ` (${e.message})`; });
 
 // ── ?demo: a panel to try each opening effect and sound on its own. Never grants cards or touches the save.
