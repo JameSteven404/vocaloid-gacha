@@ -863,6 +863,7 @@ let last = null;
 async function run(opts = {}) {
   const { n = 1, min = 0, onlyNew = false, cost = 0 } = opts;
   if (busy || !ROWS.length) return;
+  if (!consented()) { $('consent').classList.remove('nudge'); void $('consent').offsetWidth; $('consent').classList.add('nudge'); return toast(t('consentNeeded')); }
   if (n === 10 && !S.ten && !cost) return openSheet();
   if (cost > S.pt) return toast(t('notEnough', { n: cost - S.pt }));
   const exclude = new Set(), cards = [];
@@ -1098,6 +1099,12 @@ document.addEventListener('keydown', e => {
 document.addEventListener('pointerdown', () => Sound.unlock(), { once: true });
 
 $('rules-btn').onclick = openRules;
+
+// Agreement to the privacy policy and YouTube ToS before the first pull (YouTube API Services policy).
+const CONSENT_KEY = 'gacha-consent-v1';
+const consented = () => { try { return !!localStorage.getItem(CONSENT_KEY); } catch { return false; } };
+$('consent').hidden = consented();
+$('consent-ok').onclick = () => { try { localStorage.setItem(CONSENT_KEY, new Date().toISOString()); } catch {} $('consent').hidden = true; Sound.play('tap'); };
 
 // no-cache: revalidate so a rebuilt pool shows up without a hard refresh.
 const getJSON = url => fetch(url, { cache: 'no-cache' }).then(r => { if (!r.ok) throw new Error(`${url} ${r.status}`); return r.json(); });

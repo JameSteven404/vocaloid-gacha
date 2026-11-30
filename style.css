@@ -584,3 +584,14 @@ body.noscroll .bg i, body.noscroll .mrow, body.noscroll .pack-btn, body.noscroll
 .sum-row { display: flex; gap: 16px; flex-wrap: wrap; justify-content: center; font-size: 14px; opacity: .9; }
 .sum-row b { font-size: 18px; }
 .sum-row .mnew { position: static; font-style: normal; }
+
+/* consent before the first pull */
+.consent { position: fixed; left: 50%; bottom: calc(max(16px, env(safe-area-inset-bottom)) + 76px); transform: translateX(-50%); z-index: 25; width: min(560px, calc(100vw - 32px));
+  display: flex; gap: 12px; align-items: center; padding: 14px 16px; background: #0f0f0f; color: #fff; border-radius: 16px; box-shadow: 0 14px 40px #0005; font-size: 13px; line-height: 1.5; }
+.consent p { margin: 0; flex: 1; }
+.consent a { color: #7fe3da; }
+.consent .pill.main { background: #39c5bb; color: #062220; flex-shrink: 0; }
+.consent.nudge { animation: nudge .45s ease; }
+@keyframes nudge { 20%, 60% { transform: translateX(calc(-50% - 8px)); } 40%, 80% { transform: translateX(calc(-50% + 8px)); } }
+@media (max-width: 480px) { .consent { flex-direction: column; align-items: stretch; } }
+footer a { color: inherit; }
